@@ -5,7 +5,7 @@ export const CONTROL_LESSONS = [
   { id:'restart', level:1, title:'restart', text:'teachRestart', art:'restart.png' },
   { id:'hint', level:10, title:'hint', text:'teachHint', bulb:true },
   { id:'notes', level:21, title:'notes', text:'teachNotes', art:'icon-notes-v1.png' },
-  { id:'timer', level:TIMER_FIRST_LEVEL, title:'solveTime', text:'teachTimer', art:'timer-trough-v1.png' },
+  { id:'timer', level:TIMER_FIRST_LEVEL, title:'solveTime', text:'teachTimer' },
 ];
 export function introductionLessons(level, taught = {}, powers = {}) {
   return [

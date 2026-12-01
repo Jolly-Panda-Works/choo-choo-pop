@@ -12,7 +12,6 @@ import { sfx } from '../audio.js';
 export default function Modal({ pose, title, children, wide = false, onClose, titleClass = '', variant = '' }) {
   const save = useSave();
   const [closing, setClosing] = useState(false);
-  const celebrating = pose === 'cheer' && variant === 'station-result';
   const leave = (fn) => {
     if (closing) return;
     setClosing(true);
@@ -32,8 +31,7 @@ export default function Modal({ pose, title, children, wide = false, onClose, ti
         className={'modal ' + (variant ? 'modal-' + variant + ' ' : '') + (closing ? ua('popups-default-popup-close') : ua('popups-default-popup-open')) + (pose ? ' has-panda' : '') + (wide ? ' wide' : '')}
         onClick={(e) => e.stopPropagation()}
       >
-        {celebrating && <span className="station-burst" aria-hidden="true" />}
-        {pose && <Panda pose={pose} skin={save.pandaSkin} size={150} className={'modal-panda' + (celebrating ? ' celebrating-panda' : '')} />}
+        {pose && <Panda pose={pose} skin={save.pandaSkin} size={150} className="modal-panda" />}
         {onClose && <button className="modal-x" aria-label="close" onClick={close} />}
         <div className="modal-body">
           {title && <h3 className={titleClass}>{title}</h3>}

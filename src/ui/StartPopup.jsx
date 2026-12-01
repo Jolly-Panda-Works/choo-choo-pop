@@ -35,15 +35,17 @@ export default function StartPopup({ levelNo, inStage, stars, tutorial, onPlay, 
   };
   const slotCount = (id) => (id === 'hint' ? save.hints : save.powerups[id] || 0);
   const firstX = CENTER_X - (SLOTS.length * SLOT_W + (SLOTS.length - 1) * SLOT_GAP) / 2;
+  const earnedStars = Math.max(0, Math.min(3, stars || 0));
   return (
     <>
       <Popup dw={DW} dh={DH} o={[0, 0]} bg="station-frame">
-        <div className="ptxt" style={{ ...rect(CENTER_X - 356, 344, 712, 90), ...fs(66), color: '#1f5662' }}>
+        <div className="ptxt" style={{ ...rect(CENTER_X - 356, earnedStars ? 344 : 414, 712, 90), ...fs(66), color: '#1f5662' }}>
           {t('station')} {t.n(inStage)}
         </div>
-        {[0, 1, 2].map((i) => (
-          <img key={i} className="v5pic" alt="" draggable="false" src={`${ART}map/ui/star-${i < stars ? 'gold' : 'grey'}.webp`} style={{ ...rect(CENTER_X - STAR / 2 + (i - 1) * STAR_GAP, STAR_Y - (i === 1 ? 10 : 0), STAR, STAR * 0.95), objectFit: 'contain' }} />
-        ))}
+        {Array.from({ length: earnedStars }, (_, i) => {
+          const offset = i - (earnedStars - 1) / 2;
+          return <img key={i} className="v5pic" alt="" draggable="false" src={`${ART}map/ui/star-gold.webp`} style={{ ...rect(CENTER_X - STAR / 2 + offset * STAR_GAP, STAR_Y - (offset === 0 ? 10 : 0), STAR, STAR * 0.95), objectFit: 'contain' }} />;
+        })}
         {SLOTS.map((id, i) => {
           // locked until taught: hints after the tutorial, power-ups by their lesson
           const ok = id === 'hint' ? !tutorial : powerAvailable(id, levelNo, save.taught);

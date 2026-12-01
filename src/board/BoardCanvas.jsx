@@ -3,7 +3,8 @@ import { currentLang } from '../store.js';
 import { formatNumber } from '../i18n.js';
 import { sfx } from '../audio.js';
 import { SIDE_VEC, pathConnections, stepOnto, laneForCell, gateIsOuter } from '../game/logic.js';
-import { buildRoute, sampleRoute, trainTravel } from './route.js';
+import { buildPeekRoute, buildRoute, sampleRoute, trainTravel } from './route.js';
+import { drawPeek } from './peek.js';
 import { getSprites, getTrainSet, getRailSet } from './sprites.js';
 
 // Strict top-down 2D board drawn on a canvas with the PNG sprites from art/.
@@ -267,9 +268,11 @@ function draw(R, now) {
     g.stroke();
   }
   g.restore();
+  const rails = getRailSet(R.railSkin);
+  const fixedCells = new Set(level.fixed.map(({ cell }) => cell));
   for (const f of level.fixed) {
     const x=px(f.cell%cols-cols/2+0.5), y=py(Math.floor(f.cell/cols)-rows/2+0.5);
-    const {kind,k}=pieceTurns(...f.sides); const rails=getRailSet(R.railSkin);
+    const {kind,k}=pieceTurns(...f.sides);
     drawTile(g,kind==='curve'?rails.curve:rails.straight,x,y,S+0.5,k,1);
     g.fillStyle='#22546d'; g.beginPath(); g.arc(x+S*0.28,y-S*0.28,S*0.1,0,Math.PI*2); g.fill();
     g.fillStyle='#fff'; g.font=boardFont(S*0.14); g.textAlign='center'; g.fillText('•',x+S*0.28,y-S*0.24);
@@ -299,42 +302,21 @@ function draw(R, now) {
       seen.add(cell);
       if (!R.appear.has(cell)) R.appear.set(cell, now);
       const age = R.reduceMotion ? 1 : Math.min(1, (now - R.appear.get(cell)) / RAIL_SNAP_MS);
-      const bounce = 1 - 0.38 * (1 - age) ** 3 + 0.14 * Math.sin(Math.PI * age) * (1 - age);
-      const [a, b] = conns[i];
-      const { kind, k } = pieceTurns(a, b);
       const cx = px((cell % cols) - cols / 2 + 0.5);
       const cy = py(Math.floor(cell / cols) - rows / 2 + 0.5);
-      const rails = getRailSet(R.railSkin);
-      const img = kind === 'curve' ? rails.curve : kind === 'half' ? rails.half : rails.straight;
       drawMotion(g, sp.motion, 0, age, cx, cy, S * 1.14);
+      // The fixed piece already shows both connections, even when it is the open end of a path.
+      if (fixedCells.has(cell)) return;
+      const bounce = 1 - 0.38 * (1 - age) ** 3 + 0.14 * Math.sin(Math.PI * age) * (1 - age);
+      const { kind, k } = pieceTurns(...conns[i]);
+      const img = kind === 'curve' ? rails.curve : kind === 'half' ? rails.half : rails.straight;
       drawTile(g, img, cx, cy, S + 0.5, k, bounce);
     });
   });
   for (const key of [...R.appear.keys()]) if (!seen.has(key)) R.appear.delete(key);
 
   // --- power-up "peek": a fixed short continuation of one lane
-  if (R.peekUntil > now && R.peekTrail) {
-    const fade = Math.min(1, (R.peekUntil - now) / 500);
-    [R.peekTrail].forEach(({ cells, lane: li }) => {
-      g.save();
-      g.globalAlpha = 0.85 * fade;
-      g.lineCap = 'round';
-      g.lineJoin = 'round';
-      g.lineWidth = S * 0.3;
-      g.strokeStyle = LANE_COL[li % 4];
-      g.shadowColor = '#fff';
-      g.shadowBlur = S * 0.25;
-      g.beginPath();
-      cells.forEach((cell, i) => {
-        const x = px((cell % cols) - cols / 2 + 0.5);
-        const y = py(Math.floor(cell / cols) - rows / 2 + 0.5);
-        if (i) g.lineTo(x, y);
-        else g.moveTo(x, y);
-      });
-      g.stroke();
-      g.restore();
-    });
-  }
+  if (R.peekRoute) drawPeek(g, R.peekRoute, lay, R.peekUntil - now, R.reduceMotion);
 
   // --- numbers
   const drawClue = (n, state, wx, wy, signalAt) => {
@@ -499,7 +481,10 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     r.paths = paths;
     r.notes = notes;
     r.peekUntil = peekUntil;
-    r.peekTrail = peekTrail;
+    if (levelChanged || r.peekTrail !== peekTrail) {
+      r.peekTrail = peekTrail;
+      r.peekRoute = peekTrail ? buildPeekRoute(level, peekTrail.cells) : null;
+    }
     if (levelChanged) {
       r.appear = new Map(paths.flat().map((cell) => [cell, -Infinity]));
       r.cluePulses = { rows: [], cols: [] };
@@ -583,8 +568,12 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     const loop = (t) => {
       raf = requestAnimationFrame(loop);
       if (app.classList.contains('popup-open')) return; // the board is hidden behind a popup
+      if (r.peekRoute && t >= r.peekUntil) {
+        r.peekRoute = null;
+        r.dirty = true;
+      }
       const animating =
-        r.coach || r.peekUntil > t || (r.phase === 'run' && !r.done) || r.puffs.length > 0 || (!r.reduceMotion &&
+        r.coach || r.peekRoute || (r.phase === 'run' && !r.done) || r.puffs.length > 0 || (!r.reduceMotion &&
           ([...r.appear.values()].some((t0) => t - t0 < RAIL_SNAP_MS) ||
             r.cluePulses.rows.some((t0) => t - t0 < CLUE_PULSE_MS) ||
             r.cluePulses.cols.some((t0) => t - t0 < CLUE_PULSE_MS)));

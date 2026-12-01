@@ -1,4 +1,4 @@
-import { SIDE_VEC } from '../game/logic.js';
+import { SIDE_VEC, dirBetween } from '../game/logic.js';
 
 const mid = (s) => [SIDE_VEC[s][0] * 0.5, SIDE_VEC[s][1] * 0.5];
 
@@ -71,12 +71,37 @@ export function buildRoute(level, lane, conns, path, gateOut = 0.17) {
     const start = [c - ox + sx * 0.5, r - oz + sz * 0.5];
     for (let s = 0; s <= LEAD; s += 0.4) pts.push([start[0] + sx * s, start[1] + sz * s]);
   }
+  const { dist, total } = measureRoute(pts);
+  // route distance at which the engine centre crosses the entry gate plane / the exit gate plane
+  return { pts, dist, total, gateIn: LEAD - gateOut, gateOut: dist[outStart] + gateOut };
+}
+
+// Start and stop at the centers of the revealed cells and follow the rail curve through each turn.
+export function buildPeekRoute(level, cells) {
+  const { cols, rows } = level;
+  const centers = cells.map((cell) => [cell % cols - (cols - 1) / 2, Math.floor(cell / cols) - (rows - 1) / 2]);
+  const pts = [centers[0]];
+  for (let i = 1; i < cells.length; i++) {
+    const [x, z] = centers[i];
+    const entry = dirBetween(level, cells[i], cells[i - 1]);
+    const last = i === cells.length - 1;
+    const exit = last ? -1 : dirBetween(level, cells[i], cells[i + 1]);
+    const curve = localCurve(entry, exit);
+    for (let k = 0; k < 8; k++) {
+      const [dx, dz] = curve.p(k / 8);
+      pts.push([x + dx, z + dz]);
+    }
+    if (last) pts.push(centers[i]);
+  }
+  return measureRoute(pts);
+}
+
+function measureRoute(pts) {
   const dist = [0];
   for (let i = 1; i < pts.length; i++) {
     dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   }
-  // route distance at which the engine centre crosses the entry gate plane / the exit gate plane
-  return { pts, dist, total: dist[dist.length - 1], gateIn: LEAD - gateOut, gateOut: dist[outStart] + gateOut };
+  return { pts, dist, total: dist.at(-1) };
 }
 
 export function sampleRoute(route, d) {

@@ -18,6 +18,14 @@ export function IconDefs() {
 /** White icon (art/icons), as tall as the text around it. */
 export const Icon = ({ name }) => <img className="gi" src={`${ART}icons/${name}.webp`} alt="" draggable="false" />;
 
+export function MapIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6zm6-3v15m6-12v15" />
+    </svg>
+  );
+}
+
 export function Coin({ size = 22 }) {
   return <img className="coin-ico" src={`${V5_ART}coin-gold.webp`} width={size} height={size} alt="" draggable="false" />;
 }

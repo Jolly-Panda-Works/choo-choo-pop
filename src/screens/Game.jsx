@@ -6,7 +6,8 @@ import { loadSprites, loadLook, holdSprites, UI_ART } from '../board/sprites.js'
 import Panda from '../ui/Panda.jsx';
 import { ua } from '../anim/ua.js';
 import Modal from '../ui/Modal.jsx';
-import { Stars, Coin, CoinChip, Bulb, BackButton, Icon, PowerIcon } from '../ui/icons.jsx';
+import SolveTimer from '../ui/SolveTimer.jsx';
+import { Stars, Coin, CoinChip, Bulb, BackButton, Icon, MapIcon, PowerIcon } from '../ui/icons.jsx';
 import { useSave, completeLevel, spendHint, addHints, tickAdCounter, spendPowerup, trackMission, saveDraft, clearDraft, markTaught, markUiTaught } from '../store.js';
 import { useT } from '../i18n.js';
 import { spendDemoHint } from '../store.js';
@@ -14,7 +15,7 @@ import { getLevel, levelCount } from '../game/levels.js';
 import { stageOfLevel, indexInStage, STAGES } from '../game/stages.js';
 import { startPaths, evaluate, applyHint, peekSegment } from '../game/logic.js';
 import { boardSignature, freshBoard, restoreDraft, pushBoard, undoBoard, redoBoard } from '../game/boardState.js';
-import { timeTargets, timedStars, formatTime, timerFill } from '../game/timing.js';
+import { timeTargets, timedStars, formatTime } from '../game/timing.js';
 import { usePlayTimer } from '../game/usePlayTimer.js';
 import { introductionLessons } from '../game/introductions.js';
 import { isTutorial, coachFor, tutorialIdleMs, idleCoach } from '../game/tutorial.js';
@@ -386,16 +387,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
         {!demo && <CoinChip amount={t.n(save.coins)} onClick={onCoins} label={t('coins')} />}
       </header>
 
-      {timed && <div className={'solve-timer' + (timer.freezeRemainingMs > 0 ? ' frozen' : '')} aria-label={t('solveTime')}>
-        <div className="timer-current"><span>{t('solveTime')}</span> <b dir="ltr">{t.n(formatTime(timer.elapsedMs))}</b>{timer.freezeRemainingMs > 0 && <span>{t('timerFrozen', { n: t.n(Math.ceil(timer.freezeRemainingMs / 1000)) })}</span>}</div>
-        <div className="timer-track" role="progressbar" aria-label={t('timeStars')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timerFill(timer.elapsedMs, targets)*100)}>
-          <div className="timer-lane">
-            <div className="timer-fill" style={{width: (timerFill(timer.elapsedMs, targets)*100)+'%'}} />
-          {[{n:1,x:0},{n:2,x:1-1/1.2},{n:3,x:1-targets.threeMs/(targets.twoMs*1.2)}].map(({n,x}) => <span key={n} className={'timer-star star-'+n+(liveStars >= n ? ' lit' : ' dim')} style={{left:(x*100)+'%'}}><img src={`${UI_ART}../map/ui/star-${liveStars >= n ? 'gold' : 'grey'}.webp`} width="28" height="27" alt="" draggable="false" /></span>)}
-          </div>
-        </div>
-        <div className="timer-targets">{t('timeTargets', { three: t.n(formatTime(targets.threeMs)), two: t.n(formatTime(targets.twoMs)) })}</div>
-      </div>}
+      {timed && <SolveTimer elapsedMs={timer.elapsedMs} freezeRemainingMs={timer.freezeRemainingMs} targets={targets} stars={liveStars} />}
       <div className="board-wrap">
         <BoardCanvas
           level={level}
@@ -455,7 +447,10 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
 
       {lessonOpen && <Modal key={lesson.id} pose="point" title={t(lesson.title)} variant="tutorial">
         <div className="intro-icon">
-          {lesson.power ? <PowerIcon id={lesson.power} size={76} /> : lesson.bulb ? <Bulb size={76} /> : lesson.art ? <img src={UI_ART+lesson.art} alt="" style={{transform:lesson.mirror?'scaleX(-1)':undefined, width:lesson.id==='timer'?220:76}} /> : null}
+          {lesson.id === 'timer' && <SolveTimer elapsedMs={0} freezeRemainingMs={0} targets={targets} stars={3} />}
+          {lesson.power && <PowerIcon id={lesson.power} size={76} />}
+          {lesson.bulb && <Bulb size={76} />}
+          {lesson.art && <img src={UI_ART + lesson.art} alt="" width={76} style={{ transform: lesson.mirror ? 'scaleX(-1)' : undefined }} />}
         </div>
         <p className="goal">{t(lesson.text)}</p>
         {lesson.id === 'notes' && <div className="intro-notes"><img src={UI_ART+'note-dot-v1.png'} alt="●" /><img src={UI_ART+'note-cross-v1.png'} alt="×" /></div>}
@@ -464,10 +459,13 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
       </Modal>}
       {/* ---- level cleared ---- */}
       {phase === 'won' && (
-        <Modal pose="cheer" title={t(stageDone ? 'stageDone' : 'won')} titleClass="win-title" variant="station-result">
+        <Modal title={t(stageDone ? 'stageDone' : 'won')} titleClass="win-title" variant="station-result">
           {(leave) => (
             <>
-              <Stars n={stars} size={58} className="big win-stars" pop />
+              <div className="win-rating">
+                <span className="station-burst" aria-hidden="true" />
+                <Stars n={stars} size={58} className="big win-stars" pop />
+              </div>
               {timed && <p className="small">{t('solveTime')}: <b dir="ltr">{t.n(formatTime(timer.elapsedMs))}</b></p>}
               <p className="reward-line big">
                 {reward.coins > 0 ? (
@@ -494,14 +492,11 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
                     {t('next')}
                   </button>
                 )}
-                {lastLevel && (
-                  <button className="btn big yellow" onClick={() => leave(onMap)}>
-                    {t('backToMap')}
-                  </button>
-                )}
                 <div className="modal-actions">
                   <button
-                    className="btn"
+                    className="station-action-icon"
+                    aria-label={t('replay')}
+                    title={t('replay')}
                     onClick={() =>
                       leave(() => {
                         timer.reset();
@@ -520,13 +515,11 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
                       })
                     }
                   >
-                    {t('replay')}
+                    <Icon name="repeat" />
                   </button>
-                  {!lastLevel && (
-                    <button className="btn" onClick={() => leave(onMap)}>
-                      {t('map')}
-                    </button>
-                  )}
+                  <button className="station-action-icon" aria-label={t('map')} title={t('map')} onClick={() => leave(onMap)}>
+                    <MapIcon />
+                  </button>
                 </div>
               </div>
             </>
