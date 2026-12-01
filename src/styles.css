@@ -801,7 +801,7 @@ button:active:not(:disabled) { scale: 0.92; }
 
 .solve-timer {
   --timer-rail: #e2edf0;
-  --timer-sleepers: #865538;
+  --timer-sleepers: #c18b59;
   flex-shrink: 0;
   position: relative;
   width: min(290px, calc(100% - 54px));
@@ -811,16 +811,18 @@ button:active:not(:disabled) { scale: 0.92; }
 .solve-timer::before {
   content: '';
   position: absolute;
-  inset: 24px -24px -1px;
-  border: 2px solid #769ba6;
-  border-radius: 15px;
-  background: linear-gradient(180deg, #274961, #173447);
-  box-shadow: inset 0 1px 0 #ffffff28, 0 2px 3px #223a3b55;
+  inset: 25px -23px 0;
+  border: 2px solid #8a4c26;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 30% 0, #f8b66135, transparent 70%),
+    linear-gradient(#ac6a35 0 9%, #824721 14% 40%, #633720 70% 91%, #4f2b1d 100%);
+  box-shadow: inset 0 1px #ffcf82, inset 0 -2px #4b2618, 0 2px 2px #38281955;
 }
 .solve-timer.frozen::before {
-  border-color: #9de7ff;
-  background: linear-gradient(180deg, #24567d, #193c5f);
-  box-shadow: inset 0 1px 0 #c8f3ff66, 0 2px 3px #163c5966;
+  border-color: #367396;
+  background: linear-gradient(#8ed7e9 0 9%, #3a738d 14% 40%, #274a62 70% 91%, #1c3c51 100%);
+  box-shadow: inset 0 1px #d2f6ff, inset 0 -2px #18354a, 0 2px 2px #163c5966;
 }
 .timer-rails {
   position: absolute;
@@ -847,15 +849,25 @@ button:active:not(:disabled) { scale: 0.92; }
 .timer-marker, .timer-stop { position: absolute; transform: translateX(-50%); }
 [dir="rtl"] .timer-marker, [dir="rtl"] .timer-stop { transform: translateX(50%); }
 .timer-stop {
-  top: 34px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid #fff4bf;
-  border-radius: 50%;
-  background: #e4962b;
-  box-shadow: 0 0 0 1px #70451f;
+  --stop-bolt: #fff2c6;
+  --stop-metal-top: #e5a56a;
+  --stop-metal-bottom: #a35329;
+  top: 31px;
+  width: 10px;
+  height: 18px;
+  border: 1px solid #573223;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle, var(--stop-bolt) 1px, transparent 1.5px) center 2px / 4px 4px no-repeat,
+    radial-gradient(circle, var(--stop-bolt) 1px, transparent 1.5px) center bottom 2px / 4px 4px no-repeat,
+    linear-gradient(var(--stop-metal-top), var(--stop-metal-bottom));
+  box-shadow: inset 0 1px #ffe4ab80, 0 1px 1px #26130880;
 }
-.timer-stop.passed { border-color: #bdc5c6; background: #596e78; }
+.timer-stop.passed {
+  --stop-bolt: #b19d8b;
+  --stop-metal-top: #8f796e;
+  --stop-metal-bottom: #5b4b42;
+}
 .timer-marker {
   top: 0;
   width: 54px;
@@ -886,8 +898,17 @@ button:active:not(:disabled) { scale: 0.92; }
 .timer-star.off .timer-star-light { opacity: 0; }
 .solve-timer.frozen .timer-rails { opacity: 0; }
 .solve-timer.frozen .timer-ice-track { opacity: 1; }
-.solve-timer.frozen .timer-stop { border-color: #d3faff; background: #56b5eb; box-shadow: 0 0 0 1px #246890; }
-.solve-timer.frozen .timer-stop.passed { border-color: #a1c6d9; background: #416986; }
+.solve-timer.frozen .timer-stop {
+  --stop-bolt: #effcff;
+  --stop-metal-top: #92d8ee;
+  --stop-metal-bottom: #3c88b1;
+  border-color: #275875;
+}
+.solve-timer.frozen .timer-stop.passed {
+  --stop-bolt: #b2ceda;
+  --stop-metal-top: #6b95a9;
+  --stop-metal-bottom: #45677e;
+}
 @media (prefers-reduced-motion: reduce) {
   .timer-marker, .timer-rails, .timer-ice-track { transition: none; }
   .timer-panda-face { animation: none; }
