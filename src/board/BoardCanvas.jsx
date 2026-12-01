@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react';
 import { currentLang } from '../store.js';
 import { formatNumber } from '../i18n.js';
 import { sfx } from '../audio.js';
-import { SIDE_VEC, pathConnections, stepOnto, laneForCell, gateIsOuter } from '../game/logic.js';
-import { buildPeekRoute, buildRoute, sampleRoute, trainTravel } from './route.js';
-import { drawPeek } from './peek.js';
-import { getSprites, getTrainSet, getRailSet } from './sprites.js';
+import { SIDE_VEC, dirBetween, pathConnections, stepOnto, laneForCell, gateIsOuter } from '../game/logic.js';
+import { buildRoute, sampleRoute, trainTravel } from './route.js';
+import { peekMotion, peekPieceOpacity } from './peek.js';
+import { getSprites, getTrainSet, getRailSet, getPeekRailSet } from './sprites.js';
 
 // Strict top-down 2D board drawn on a canvas with the PNG sprites from art/.
 // World units: 1 = one cell, x = east, y = south, origin = board centre.
@@ -131,6 +131,18 @@ function drawFinger(g, x, y, scale, pressed) {
   const w = 170;
   const h = (w * img.height) / img.width;
   g.drawImage(img, -w * 0.23, -h * 0.03, w, h);
+  g.restore();
+}
+
+function drawScenery(g, img, x, y, width, vertical = false) {
+  const height = width * img.height / img.width;
+  g.save();
+  g.translate(x, y);
+  if (vertical) g.rotate(Math.PI / 2);
+  g.shadowColor = '#163f3070';
+  g.shadowBlur = width * 0.045;
+  g.shadowOffsetY = width * 0.025;
+  g.drawImage(img, -width / 2, -height / 2, width, height);
   g.restore();
 }
 
@@ -266,16 +278,13 @@ function draw(R, now) {
       }
     }
   }
-  // tree blocks (the tunnel gates that sit inside the board stand next to them)
+  // Blocked tiles keep their darker ground beneath the canopy.
   for (const bi of level.blocks) {
     const x = px((bi % cols) - cols / 2 + 0.5);
     const y = py(Math.floor(bi / cols) - rows / 2 + 0.5);
     g.fillStyle = 'rgba(40,110,50,0.55)';
     g.fillRect(x - S / 2, y - S / 2, S + 0.6, S + 0.6);
-    const im = bi % 2 ? sp.treeYellow : sp.tree;
-    const w = S * 0.72;
-    const h = (im.height / im.width) * w;
-    g.drawImage(im, x - w / 2, y + S * 0.46 - h, w, h);
+    drawScenery(g, sp.boardCanopy, x, y, S * 0.74);
   }
   // soft grid lines
   g.strokeStyle = 'rgba(30,90,30,0.14)';
@@ -293,16 +302,13 @@ function draw(R, now) {
   g.restore();
 
   // Walls occupy only the boundary: both neighbouring cells stay playable.
-  g.save(); g.strokeStyle = '#704c3b'; g.lineWidth = S * 0.12; g.lineCap = 'round';
-  for (const [a,b] of level.walls) {
-    const ar=Math.floor(a/cols), ac=a%cols, br=Math.floor(b/cols), bc=b%cols;
-    const x=px((ac+bc)/2-cols/2+0.5), y=py((ar+br)/2-rows/2+0.5);
-    g.beginPath();
-    if (ar===br) { g.moveTo(x,y-S*0.46); g.lineTo(x,y+S*0.46); }
-    else { g.moveTo(x-S*0.46,y); g.lineTo(x+S*0.46,y); }
-    g.stroke();
+  for (const [a, b] of level.walls) {
+    const ar = Math.floor(a / cols), ac = a % cols;
+    const br = Math.floor(b / cols), bc = b % cols;
+    const x = px((ac + bc) / 2 - cols / 2 + 0.5);
+    const y = py((ar + br) / 2 - rows / 2 + 0.5);
+    drawScenery(g, sp.boardWall, x, y, S * 0.98, ar === br);
   }
-  g.restore();
   const rails = getRailSet(R.railSkin);
   const fixedCells = new Set(level.fixed.map(({ cell }) => cell));
   for (const f of level.fixed) {
@@ -317,15 +323,13 @@ function draw(R, now) {
     const size=S*0.5;
     g.drawImage(value===1?sp.noteDot:sp.noteCross,px(cell%cols-cols/2+0.5)-size/2,py(Math.floor(cell/cols)-rows/2+0.5)-size/2,size,size);
   }
-  // --- gold star tiles
-  const bob = 1 + 0.04 * Math.sin(now / 350);
+  // --- gold star markers on the ground
   for (const gi of level.given) {
     const x = px((gi % cols) - cols / 2 + 0.5);
     const y = py(Math.floor(gi / cols) - rows / 2 + 0.5);
-    const s = S * 0.72 * (inPath.has(gi) ? 0.9 : bob);
+    const s = S * 0.64;
     g.globalAlpha = inPath.has(gi) ? 0.55 : 1;
-    g.drawImage(sp.starShadow, x - s / 2, y - s / 2 + s * 0.06, s, s * (380 / 400));
-    g.drawImage(sp.starGold, x - s / 2, y - s / 2, s, s * (380 / 400));
+    g.drawImage(sp.tileStar, x - s / 2, y - s / 2, s, s);
     g.globalAlpha = 1;
   }
 
@@ -350,8 +354,19 @@ function draw(R, now) {
   });
   for (const key of [...R.appear.keys()]) if (!seen.has(key)) R.appear.delete(key);
 
-  // --- power-up "peek": a fixed short continuation of one lane
-  if (R.peekRoute) drawPeek(g, R.peekRoute, lay, R.peekUntil - now, R.reduceMotion);
+  // --- power-up "peek": lay out translucent copies of the suggested rail pieces.
+  if (R.peekPieces) {
+    const { reveal, opacity } = peekMotion(R.peekUntil - now, R.peekPieces.length - 1, R.reduceMotion);
+    const preview = getPeekRailSet();
+    g.save();
+    g.shadowColor = '#ffe088aa';
+    g.shadowBlur = S * 0.14;
+    R.peekPieces.forEach(({ cell, kind, k }, i) => {
+      g.globalAlpha = 0.68 * opacity * peekPieceOpacity(reveal, i, R.peekPieces.length);
+      drawTile(g, preview[kind], px(cell % cols - cols / 2 + 0.5), py(Math.floor(cell / cols) - rows / 2 + 0.5), S + 0.5, k);
+    });
+    g.restore();
+  }
 
   // --- numbers
   const drawClue = (n, state, wx, wy, signalAt) => {
@@ -426,11 +441,12 @@ function draw(R, now) {
       const offset = PARKED - (motion ? 0.22 * (1 - settle) ** 3 : 0);
       const x = cx - vx * S * offset;
       const y = cy - vy * S * offset;
-      drawCar(engine, sp.engineTrim, x, y, Math.atan2(-vy, -vx));
+      const angle = Math.atan2(-vy, -vx);
+      drawCar(engine, sp.engineTrim, x, y, angle);
       const puffAt = motion ? 145 : 0;
       if (intro && !intro.puffed[li] && elapsed >= puffAt) {
         intro.puffed[li] = true;
-        if (!R.reduceMotion) R.puffs.push({ x: (x - ox) / S - vx * 0.2, y: (y - oy) / S - vy * 0.2, born: now, size: 0.74 });
+        if (!R.reduceMotion) R.puffs.push({ x: (x - ox) / S - vx * 0.2, y: (y - oy) / S - vy * 0.2, angle, born: now, size: 0.74 });
         if (li === 0) sfx.ready();
       }
     }
@@ -454,12 +470,12 @@ function draw(R, now) {
       if (!R.reduceMotion && now - (R.lastPuff[li] ?? -Infinity) > 120 && d > rt.gateIn && d < rt.gateOut) {
         const head = sampleRoute(rt, d);
         R.lastPuff[li] = now;
-        R.puffs.push({ x: head.x + Math.cos(head.ang) * 0.2, y: head.z + Math.sin(head.ang) * 0.2, born: now, size: 0.86 });
+        R.puffs.push({ x: head.x + Math.cos(head.ang) * 0.2, y: head.z + Math.sin(head.ang) * 0.2, angle: head.ang, born: now, size: 0.86 });
       }
       if (!R.reduceMotion && !R.arrivals[li] && d >= rt.gateOut) {
         R.arrivals[li] = true;
         const exit = gates[li * 2 + 1];
-        R.puffs.push({ x: (exit.cx - ox) / S, y: (exit.cy - oy) / S, born: now, size: 1.14 });
+        R.puffs.push({ x: (exit.cx - ox) / S, y: (exit.cy - oy) / S, angle: Math.atan2(exit.vy, exit.vx), born: now, size: 1.14 });
       }
       for (let i = 3; i >= 0; i--) {
         const dd = d - i * CAR_GAP;
@@ -485,15 +501,17 @@ function draw(R, now) {
   R.puffs = R.puffs.filter((p) => now - p.born < PUFF_MS);
   for (const p of R.puffs) {
     const age = (now - p.born) / PUFF_MS;
-    const x = px(p.x);
-    const y = py(p.y);
-    if (sp.motion) drawMotion(g, sp.motion, 2, age, x, y, p.size * S);
+    // The smoke strip drifts toward its top edge; rotate that drift behind the engine.
+    g.save();
+    g.translate(px(p.x), py(p.y));
+    g.rotate(p.angle - Math.PI / 2);
+    if (sp.motion) drawMotion(g, sp.motion, 2, age, 0, 0, p.size * S);
     else {
       const size = S * p.size * (0.22 + 0.4 * age);
       g.globalAlpha = 0.9 * (1 - age);
-      g.drawImage(sp.smoke, x - size / 2, y - size / 2 - S * age * 0.28, size, size);
-      g.globalAlpha = 1;
+      g.drawImage(sp.smoke, -size / 2, -size / 2 - S * age * 0.28, size, size);
     }
+    g.restore();
   }
 
   // --- gates on top: the train comes out of / goes into them
@@ -548,7 +566,12 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     r.peekUntil = peekUntil;
     if (levelChanged || r.peekTrail !== peekTrail) {
       r.peekTrail = peekTrail;
-      r.peekRoute = peekTrail ? buildPeekRoute(level, peekTrail.cells) : null;
+      const cells = peekTrail?.cells;
+      r.peekPieces = cells?.length > 1 ? cells.map((cell, i) => {
+        const from = dirBetween(level, cell, cells[i === 0 ? 1 : i - 1]);
+        const to = i > 0 && i < cells.length - 1 ? dirBetween(level, cell, cells[i + 1]) : -1;
+        return { cell, ...pieceTurns(from, to) };
+      }) : null;
     }
     if (levelChanged) {
       r.appear = new Map(paths.flat().map((cell) => [cell, -Infinity]));
@@ -643,24 +666,20 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     motion.addEventListener('change', syncMotion);
     r.ready = true;
     let raf;
-    let lastGlint = 0;
     const app = wrap.closest('.app');
     const loop = (t) => {
       raf = requestAnimationFrame(loop);
       if (app.classList.contains('popup-open')) return; // the board is hidden behind a popup
-      if (r.peekRoute && t >= r.peekUntil) {
-        r.peekRoute = null;
+      if (r.peekPieces && t >= r.peekUntil) {
+        r.peekPieces = null;
         r.dirty = true;
       }
       const animating =
-        r.coach || r.peekRoute || r.intro || (r.phase === 'run' && !r.done) || r.puffs.length > 0 || (!r.reduceMotion &&
+        r.coach || r.peekPieces || r.intro || (r.phase === 'run' && !r.done) || r.puffs.length > 0 || (!r.reduceMotion &&
           ([...r.appear.values()].some((t0) => t - t0 < RAIL_SNAP_MS) ||
             r.cluePulses.rows.some((t0) => t - t0 < CLUE_PULSE_MS) ||
             r.cluePulses.cols.some((t0) => t - t0 < CLUE_PULSE_MS)));
-      // the glint of the gold stars is slow: 20 frames a second are enough
-      const glint = r.phase === 'play' && r.level?.given.length > 0 && t - lastGlint > 50;
-      if (!r.dirty && !animating && !glint) return;
-      if (glint) lastGlint = t;
+      if (!r.dirty && !animating) return;
       r.dirty = false;
       draw(r, t);
     };

@@ -24,9 +24,8 @@ const FILES = {
   exit: 'gates/exit.png',
   grassA: 'tiles/grass-a.png',
   grassB: 'tiles/grass-b.png',
-  // glossy map-stage art: given-star tiles and number badges
-  starGold: 'map/ui/star-gold.webp',
-  starShadow: 'map/ui/star-shadow.webp',
+  tileStar: 'tiles/star.png',
+  // Glossy number badges outside the board.
   btnYellow: 'map/ui/btn-yellow.webp',
   btnGreen: 'map/ui/btn-green.webp',
   btnPink: 'map/ui/btn-pink.webp',
@@ -36,8 +35,8 @@ const FILES = {
   wagonGreen: 'train/wagon-green.png',
   smoke: 'train/smoke.png',
   hand: 'ui/move-hand.webp',
-  tree: 'ui/tree-rose.webp',
-  treeYellow: 'ui/tree-yellow.webp',
+  boardCanopy: 'tiles/canopy-top.png',
+  boardWall: 'tiles/timber-barrier-top.png',
 };
 
 function loadImage(url) {
@@ -194,6 +193,17 @@ export function loadSprites() {
 }
 
 export const getSprites = () => sprites;
+
+/** Amber steel on the classic rail sprites marks a suggested route. */
+export function getPeekRailSet() {
+  const s = sprites;
+  s.peekRails ??= {
+    straight: recolorToCanvas(s.straight, 43),
+    curve: recolorToCanvas(s.curve, 43),
+    half: recolorToCanvas(s.half, 43),
+  };
+  return s.peekRails;
+}
 
 // The sprites live only while a screen holds them (the game, Customize); a short wait keeps them between two levels.
 let holders = 0;
