@@ -20,8 +20,8 @@ export const Icon = ({ name }) => <img className="gi" src={`${ART}icons/${name}.
 
 export function MapIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6zm6-3v15m6-12v15" />
+    <svg className="gi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+      <path fillRule="evenodd" d="M1 6.4a1.4 1.4 0 0 1 .8-1.26l5.5-2.7a2 2 0 0 1 1.76 0l6.58 3.2 5.34-2.6A1.4 1.4 0 0 1 23 4.3v13.3a1.4 1.4 0 0 1-.8 1.26l-5.5 2.7a2 2 0 0 1-1.76 0l-6.58-3.2-5.34 2.6A1.4 1.4 0 0 1 1 19.7zm7.18-.6a.85.85 0 0 1 .85.85v8.24a.85.85 0 0 1-1.7 0V6.65a.85.85 0 0 1 .85-.85zm7.64 3.31a.85.85 0 0 1 .85.85v7.39a.85.85 0 0 1-1.7 0V9.96a.85.85 0 0 1 .85-.85z" />
     </svg>
   );
 }
@@ -51,27 +51,28 @@ export function Bulb({ size = 26 }) {
   return <img src={`${V5_ART}icon-hint.webp`} {...fit(size)} alt="" draggable="false" />;
 }
 
-/**
- * Glossy map-stage stars. `pop` reveals the earned stars one at a time.
- */
-export function Stars({ n, size = 16, className = '', pop = false, earnedOnly = false }) {
+export function Stars({ n, size = 16, className = '' }) {
   return (
     <span className={'stars ' + className}>
-      {(earnedOnly ? [1, 2, 3].slice(0, n) : [1, 2, 3]).map((i) => {
-        const on = i <= n;
-        return (
-          <img
-            key={i}
-            src={`${ART}map/ui/star-${on ? 'gold' : 'grey'}.webp`}
-            width={size}
-            height={Math.round(size * 0.95)}
-            alt=""
-            draggable="false"
-            className={pop && on ? 'earned-star' : ''}
-            style={pop && on ? { animationDelay: `${earnedOnly ? 105 + (i - 1) * 115 : 180 + i * 125}ms` } : undefined}
-          />
-        );
-      })}
+      {[1, 2, 3].map(i => (
+        <img key={i} src={`${ART}map/ui/star-${i <= n ? 'gold' : 'grey'}.webp`} width={size} height={Math.round(size * 0.95)} alt="" draggable="false" />
+      ))}
+    </span>
+  );
+}
+
+export function ResultStars({ n, label }) {
+  const starArt = `${ART}map/ui/star-`;
+  return (
+    <span className="stars big win-stars" role="img" aria-label={label}>
+      {[1, 2, 3].map(i => (
+        <span className="win-star" key={i}>
+          <img className="win-star-off" src={starArt + 'grey.webp'} width="58" height="55" alt="" draggable="false" />
+          {i <= n && (
+            <img className="earned-star" src={starArt + 'gold.webp'} width="58" height="55" alt="" draggable="false" style={{ animationDelay: `${240 + (i - 1) * 205}ms` }} />
+          )}
+        </span>
+      ))}
     </span>
   );
 }

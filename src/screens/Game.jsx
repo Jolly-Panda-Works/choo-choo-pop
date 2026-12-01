@@ -7,7 +7,7 @@ import Panda from '../ui/Panda.jsx';
 import { ua } from '../anim/ua.js';
 import Modal from '../ui/Modal.jsx';
 import SolveTimer from '../ui/SolveTimer.jsx';
-import { Stars, Coin, CoinChip, Bulb, BackButton, Icon, MapIcon, PowerIcon } from '../ui/icons.jsx';
+import { ResultStars, Coin, CoinChip, Bulb, BackButton, Icon, MapIcon, PowerIcon } from '../ui/icons.jsx';
 import { useSave, completeLevel, spendHint, addHints, tickAdCounter, spendPowerup, trackMission, saveDraft, clearDraft, markTaught, markUiTaught } from '../store.js';
 import { useT } from '../i18n.js';
 import { spendDemoHint } from '../store.js';
@@ -466,10 +466,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
         <Modal title={t(stageDone ? 'stageDone' : 'won')} titleClass="win-title" variant="station-result">
           {(leave) => (
             <>
-              <div className="win-rating">
-                <span className="station-burst" aria-hidden="true" />
-                <Stars n={stars} size={58} className="big win-stars" pop earnedOnly />
-              </div>
+              <ResultStars n={stars} label={`${t.n(stars)} / ${t.n(3)} ★`} />
               {timed && <p className="small">{t('solveTime')}: <b dir="ltr">{t.n(formatTime(timer.elapsedMs))}</b></p>}
               <p className="reward-line big">
                 {reward.coins > 0 ? (

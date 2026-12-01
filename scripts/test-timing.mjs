@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { timeTargets, timedStars, formatTime, createPlayClock } from '../src/game/timing.js';
+import { timeTargets, timedStars, formatTime, createPlayClock, timerPandaFace } from '../src/game/timing.js';
 import { getLevel, levelCount } from '../src/game/levels.js';
 import { restoreDraft, boardSignature, freshBoard } from '../src/game/boardState.js';
 for (let n=1;n<=levelCount;n++) {
@@ -12,6 +12,12 @@ for (let n=1;n<=levelCount;n++) {
   assert.equal(timedStars(targets.twoMs,targets),2);
   assert.equal(timedStars(targets.twoMs+1,targets),1);
   assert.equal(timedStars(1e12,targets),1);
+  assert.equal(timerPandaFace(0, targets, false), 0);
+  assert.equal(timerPandaFace(targets.threeMs - 1, targets, false), 1);
+  assert.equal(timerPandaFace(targets.threeMs + 1, targets, false), 2);
+  assert.equal(timerPandaFace(targets.twoMs - 1, targets, false), 3);
+  assert.equal(timerPandaFace(targets.twoMs + 1, targets, false), 4);
+  assert.equal(timerPandaFace(targets.twoMs - 1, targets, true), 5);
 }
 const easy=getLevel(6), base=timeTargets(easy).threeMs;
 assert.ok(timeTargets({...easy,difficulty:3}).threeMs>base);

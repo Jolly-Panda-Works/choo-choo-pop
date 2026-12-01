@@ -35,3 +35,13 @@ export function createPlayClock(initialMs = 0, now = () => performance.now(), in
   };
 }
 export const timerFill = (elapsedMs, targets) => Math.max(0, Math.min(1, 1 - elapsedMs / (targets.twoMs * 1.2)));
+
+// Each expression is a cell in the panda timer atlas, in reading order.
+export function timerPandaFace(elapsedMs, targets, frozen) {
+  if (frozen) return 5;
+  const { threeMs, twoMs } = targets;
+  if (elapsedMs > twoMs) return 4;
+  if (elapsedMs >= threeMs + (twoMs - threeMs) * 0.72) return 3;
+  if (elapsedMs > threeMs) return 2;
+  return elapsedMs >= threeMs * 0.72 ? 1 : 0;
+}
