@@ -7,12 +7,12 @@ import Panda from '../ui/Panda.jsx';
 import { ua } from '../anim/ua.js';
 import Modal from '../ui/Modal.jsx';
 import SolveTimer from '../ui/SolveTimer.jsx';
-import { ResultStars, Coin, CoinChip, Bulb, BackButton, Icon, MapIcon, PowerIcon } from '../ui/icons.jsx';
+import { ResultStars, Coin, Bulb, BackButton, Icon, HomeIcon, MapIcon, PowerIcon } from '../ui/icons.jsx';
 import { useSave, completeLevel, spendHint, addHints, tickAdCounter, spendPowerup, trackMission, saveDraft, clearDraft, markTaught, markUiTaught } from '../store.js';
 import { useT } from '../i18n.js';
 import { spendDemoHint } from '../store.js';
 import { getLevel, levelCount } from '../game/levels.js';
-import { stageOfLevel, indexInStage, STAGES } from '../game/stages.js';
+import { stageOfLevel, indexInStage } from '../game/stages.js';
 import { startPaths, evaluate, applyHint, peekSegment } from '../game/logic.js';
 import { boardSignature, freshBoard, restoreDraft, pushBoard, undoBoard, redoBoard } from '../game/boardState.js';
 import { timeTargets, timedStars, formatTime } from '../game/timing.js';
@@ -23,7 +23,7 @@ import { sfx } from '../audio.js';
 import { ads } from '../services/ads.js';
 import { TUTORIAL_LEVELS, STAGE_SIZE, POWERUPS, TIMER_FIRST_LEVEL, FREEZE_MS, powerAvailable, PEEK_MS, IDLE_HINT_MS } from '../config.js';
 
-export default function Game({ demo = false, onDemoNoHints, onDemoComplete, levelOverride, paused = false, levelNo, startPicks = [], onMap, onNext, onShop, onCoins, backRef }) {
+export default function Game({ demo = false, onDemoNoHints, onDemoComplete, levelOverride, paused = false, levelNo, startPicks = [], groundHue = 0, onExit, onNext, onShop, backRef }) {
   const baseLevel = useMemo(() => levelOverride || getLevel(levelNo), [levelNo, levelOverride]);
   const level = baseLevel;
   const save = useSave();
@@ -365,13 +365,14 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   // leaving a level in play asks first; the Android back button comes here too
   const goBack = () => {
     if (playing) setAskLeave(true);
-    else onMap();
+    else onExit();
   };
   if (backRef) backRef.current = goBack;
 
   const lastLevel = levelNo >= (demo ? 10 : levelCount);
   const inStage = indexInStage(levelNo);
   const stageDone = !demo && inStage === STAGE_SIZE;
+  const exitLabel = t(demo ? 'backToMap' : 'backToHome');
   const taughtPowers = demo ? [] : POWERUPS.filter((p) => powerAvailable(p.id, levelNo, save.taught));
 
   if (!ready) return <main className="screen game" />;
@@ -385,7 +386,6 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
             {t('station')} {t.n(inStage)}
           </h2>
         </div>
-        {!demo && <CoinChip amount={t.n(save.coins)} onClick={onCoins} label={t('coins')} />}
       </header>
 
       {timed && <SolveTimer elapsedMs={timer.elapsedMs} freezeRemainingMs={timer.freezeRemainingMs} targets={targets} stars={liveStars} />}
@@ -404,6 +404,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
           coach={noteMode ? null : coach || idleHint}
           skin={save.trainSkin}
           railSkin={save.railSkin}
+          groundHue={groundHue}
           reserveBottom={tutorial ? 104 : 0}
           onPath={onPath}
           onRunDone={onRunDone}
@@ -518,8 +519,8 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
                   >
                     <Icon name="repeat" />
                   </button>
-                  <button className="station-action-icon" aria-label={t('map')} title={t('map')} onClick={() => leave(onMap)}>
-                    <MapIcon />
+                  <button className="station-action-icon" aria-label={exitLabel} title={exitLabel} onClick={() => leave(onExit)}>
+                    {demo ? <MapIcon /> : <HomeIcon />}
                   </button>
                 </div>
               </div>
@@ -538,7 +539,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
                 <button className="btn big green one-line" onClick={() => (sfx.click(), leave(() => setAskLeave(false)))}>
                   {t('stayHere')}
                 </button>
-                <button className="btn red" onClick={() => (sfx.click(), report('level_exited'), onMap())}>
+                <button className="btn red" onClick={() => (sfx.click(), report('level_exited'), onExit())}>
                   {t('leaveLevel')}
                 </button>
               </div>

@@ -10,8 +10,6 @@ import { getAdReward, subscribeAdReward } from './services/ads.js';
 import { PlatformOverlay } from './services/platform.jsx';
 import { screenViewed } from './services/analytics.js';
 import Home from './screens/Home.jsx';
-import StageMap from './screens/StageMap.jsx';
-import Stage from './screens/Stage.jsx';
 import Game from './screens/Game.jsx';
 import Settings from './screens/Settings.jsx';
 import Shop from './screens/Shop.jsx';
@@ -28,11 +26,14 @@ import { Icon, IconDefs, CoinChip } from './ui/icons.jsx';
 import HomeScene from './ui/HomeScene.jsx';
 import CloudWipe, { CLOSE_MS, OPEN_MS } from './ui/CloudWipe.jsx';
 
-// screens that sit on the grass (top-down world) instead of the sky
-const GRASS = new Set(['game']);
-// the stage map has its own island-and-sea art; every other menu screen sits on the home sky scene
-const SEA = new Set(['map']);
-const SCENE_DECOR = new Set(['home', 'stage']);
+const GROUND_COLORS = [
+  { hue: 0, base: '#7fd46c' },
+  { hue: -42, base: '#c4bc59' },
+  { hue: 42, base: '#62cda7' },
+  { hue: 94, base: '#6ec5dc' },
+  { hue: 155, base: '#9e9fe7' },
+  { hue: 230, base: '#dca1b5' },
+];
 const POPUP_CLOSE_MS = 200; // the popleave animation in styles.css
 const COIN_LINK = new Set(['shop', 'missions', 'settings', 'custom']);
 
@@ -59,8 +60,6 @@ export default function App({ initialLevel } = {}) {
   overlayRef.current = overlay;
   // the start popup of a station opens on the screen that asked for it; the game loads only after Play
   const [startLevel, setStartLevel] = useState(1);
-  const startLevelRef = useRef(1);
-  startLevelRef.current = startLevel;
   const askStart = (level) => {
     setStartLevel(level);
     setOverlay('start');
@@ -82,8 +81,7 @@ export default function App({ initialLevel } = {}) {
   };
   const closeStart = () => {
     closeOverlay();
-    // after "next" the finished level is still behind the popup
-    if (screenRef.current.name === 'game') replace('stage', { stage: stageOf(startLevelRef.current) });
+    if (screenRef.current.name === 'game') replace('home');
   };
 
   useEffect(() => {
@@ -103,13 +101,11 @@ export default function App({ initialLevel } = {}) {
     }
   }, []);
 
-  // scene transition: clouds cover the screen, the screen is switched underneath them, the clouds part again.
-  // Clicks are blocked while it runs. Pager arrows of the levels screen (stage -> stage) keep their own animation.
+  // Scene changes happen while the cloud wipe covers the screen.
   const [wipe, setWipe] = useState('idle');
   const busy = useRef(false);
-  const withWipe = (change, instant = false) => {
+  const withWipe = (change) => {
     if (busy.current) return;
-    if (instant) return change();
     busy.current = true;
     setWipe('in');
     timers.current.push(
@@ -127,10 +123,7 @@ export default function App({ initialLevel } = {}) {
   };
 
   const replace = (name, extra = {}) =>
-    withWipe(
-      () => setScreen({ name, ...extra }),
-      name === 'stage' && screenRef.current.name === 'stage',
-    );
+    withWipe(() => setScreen({ name, ...extra }));
 
   // the new language comes up under the clouds, on Home
   const changeLang = () =>
@@ -145,11 +138,9 @@ export default function App({ initialLevel } = {}) {
   }, []);
 
   const nextLevel = Math.min(save.unlocked, levelCount);
-  const stageOf = (n) => stageOfLevel(n);
-
   const finishStory = () => {
     update({ storySeen: true });
-    replace('game', { level: 1, stage: 1, picks: [] });
+    replace('game', { level: 1 });
   };
 
   // Android back button
@@ -168,8 +159,6 @@ export default function App({ initialLevel } = {}) {
           else if (s.name === 'home') CapApp.exitApp();
           else if (s.name === 'story') finishStory();
           else if (s.name === 'game') gameBack.current?.();
-          else if (s.name === 'stage') replace('map');
-          else if (s.name === 'map') replace('home');
           else replace('home');
         });
       } catch (e) {
@@ -180,17 +169,16 @@ export default function App({ initialLevel } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const sky = !GRASS.has(screen.name) && screen.name !== 'home';
+  const inGame = screen.name === 'game';
+  const ground = inGame ? GROUND_COLORS[stageOfLevel(screen.level) - 1] : GROUND_COLORS[0];
   return (
-    <div className={'app on-' + screen.name + (overlay ? ' popup-open' : '') + (leaving ? ' popup-leaving' : '')} style={{ '--grass': `url(${ART}tiles/grass-b.png)` }}>
+    <div className={'app on-' + screen.name + (overlay ? ' popup-open' : '') + (leaving ? ' popup-leaving' : '')} style={{ '--grass': `url(${ART}tiles/grass-b.png)`, '--ground-hue': `${ground.hue}deg`, '--ground-base': ground.base }}>
       <IconDefs />
-      {sky && !SEA.has(screen.name) && <HomeScene decor={SCENE_DECOR.has(screen.name)} />}
+      {screen.name === 'story' && <HomeScene />}
       <div className="rotate-hint"><Icon name="repeat" /> {t('portraitOnly')}</div>
       {screen.name === 'home' && (
         <Home
-          onPlay={() => askStart(nextLevel)}
-          onMap={() => replace('map')}
-          onCoins={() => setOverlay('coins')}
+          onPlay={() => replace('game', { level: nextLevel })}
           onMissions={() => setOverlay('missions')}
           onShop={() => setOverlay('shop')}
           onSettings={() => setOverlay('settings')}
@@ -198,28 +186,16 @@ export default function App({ initialLevel } = {}) {
           onCustomize={() => setOverlay('custom')}
         />
       )}
-      {screen.name === 'map' && (
-        <StageMap onBack={() => replace('home')} onOpen={(id) => replace('stage', { stage: id })} onCoins={() => setOverlay('coins')} />
-      )}
-      {screen.name === 'stage' && (
-        <Stage
-          stageId={screen.stage}
-          onBack={() => replace('map')}
-          onStage={(id) => replace('stage', { stage: id })}
-          onPick={(n, picks) => replace('game', { level: n, stage: screen.stage, picks })}
-          onCoins={() => setOverlay('coins')}
-        />
-      )}
-      {screen.name === 'game' && (
+      {inGame && (
         <Game
           key={screen.level}
           paused={!!overlay || !!adReward}
           levelNo={screen.level}
           startPicks={screen.picks}
-          onMap={() => replace('stage', { stage: stageOf(screen.level) })}
+          groundHue={ground.hue}
+          onExit={() => replace('home')}
           onNext={() => askStart(Math.min(levelCount, screen.level + 1))}
           onShop={() => setOverlay('shop')}
-          onCoins={() => setOverlay('coins')}
           backRef={gameBack}
         />
       )}
@@ -239,7 +215,7 @@ export default function App({ initialLevel } = {}) {
           tutorial={isTutorial(getLevel(startLevel))}
           onPlay={(picks) => {
             closeOverlay();
-            replace('game', { level: startLevel, stage: stageOf(startLevel), picks });
+            replace('game', { level: startLevel, picks });
           }}
           onClose={closeStart}
         />
@@ -250,7 +226,14 @@ export default function App({ initialLevel } = {}) {
       {overlay === 'shop' && <Shop onBack={() => closeOverlay()} />}
       {overlay === 'coins' && <CoinShop onBack={() => closeOverlay()} />}
       {/* the balance stays in sight over the dim layer; it opens the coin shop only from popups that are safe to leave */}
-      {overlay && <CoinChip className="over-coins" amount={t.n(save.coins - (overlay === 'spin' ? wheelCoinsInFlight : 0))} onClick={COIN_LINK.has(overlay) ? () => closeOverlay('coins') : undefined} label={t('coins')} />}
+      {(overlay || inGame || screen.name === 'home') && (
+        <CoinChip
+          className={overlay ? 'over-coins' : ''}
+          amount={t.n(save.coins - (overlay === 'spin' ? wheelCoinsInFlight : 0))}
+          onClick={overlay ? (COIN_LINK.has(overlay) ? () => closeOverlay('coins') : undefined) : () => setOverlay('coins')}
+          label={t('coins')}
+        />
+      )}
       <CloudWipe phase={wipe} />
       {MOCK_SERVICES && <AdHost />}
       <PlatformOverlay />

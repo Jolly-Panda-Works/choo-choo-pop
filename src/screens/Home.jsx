@@ -5,7 +5,6 @@ import { useSave, spinReady, starBalance, addCoins } from '../store.js';
 import { VIDEO_COINS } from '../config.js';
 import AdArtwork from '../ui/AdArtwork.jsx';
 import { ads } from '../services/ads.js';
-import { CoinChip } from '../ui/icons.jsx';
 import Logotype from '../ui/Logotype.jsx';
 import { ART, UI_ART, V5_ART } from '../board/sprites.js';
 import M from '../ui/v5manifest.json';
@@ -22,10 +21,10 @@ const FLOWERS = [
 
 const W = 1440;
 const H = 2280;
-// the four round buttons sit on one gentle arc below Play: [x, y] of the top-left corner, all 252 x 266 design px
+// The three round buttons sit on a gentle arc below Play.
 // everything under the logo is pushed down by DY design px so the Play button no longer touches the logotype
 const DY = 235;
-const ROW = { 'h-spin': [100, 1305 + DY], 'h-map': [429, 1385 + DY], 'h-missions': [758, 1385 + DY], 'h-shop': [1087, 1305 + DY] };
+const ROW = { 'h-spin': [212, 1305 + DY], 'h-missions': [594, 1385 + DY], 'h-shop': [976, 1305 + DY] };
 const pct = (x0, y0, x1, y1) => ({ left: `${(x0 / W) * 100}%`, top: `${(y0 / H) * 100}%`, width: `${((x1 - x0) / W) * 100}%`, height: `${((y1 - y0) / H) * 100}%` });
 const pos = (name) => {
   if (ROW[name]) {
@@ -37,7 +36,7 @@ const pos = (name) => {
 };
 
 /** Home (v5 mockup 01): the PSD scene, a big round Play button and Settings / Missions / Shop bubbles. */
-export default function Home({ onPlay, onMap, onCoins, onShop, onSettings, onMissions, onSpin, onCustomize }) {
+export default function Home({ onPlay, onShop, onSettings, onMissions, onSpin, onCustomize }) {
   const t = useT();
   const save = useSave();
   const [note, setNote] = useState('');
@@ -94,7 +93,6 @@ export default function Home({ onPlay, onMap, onCoins, onShop, onSettings, onMis
         </div>
         {btn('h-play', onPlay, t('play'), 'h5play')}
         {btn('h-spin', onSpin, t('spinWheel'))}
-        {btn('h-map', onMap, t('explore'))}
         {btn('h-missions', onMissions, t('missions'))}
         {btn('h-shop', onShop, t('shop'))}
       </div>
@@ -105,7 +103,6 @@ export default function Home({ onPlay, onMap, onCoins, onShop, onSettings, onMis
         <img src={`${V5_ART}h-custom.webp`} alt="" draggable="false" />
         {newLooks > 0 && <span className="h5badge">{t.n(newLooks)}</span>}
       </button>
-      <CoinChip className="home-coins" amount={t.n(save.coins)} onClick={go(onCoins)} label={t('coins')} />
       <button className="home-free" onClick={freeCoins} aria-label={t('freeCoins')}>
         <AdArtwork name="icon-free-coins" />
       </button>

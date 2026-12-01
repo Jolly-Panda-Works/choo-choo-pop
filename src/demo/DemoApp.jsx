@@ -55,7 +55,7 @@ export default function DemoApp() {
    <IconDefs />
    <div className="rotate-hint">{t('portraitOnly')}</div>
    {!level && <HomeScene decor />}
-   {finished ? <main className="demo-ending"><Panda pose="cheer" size={180}/><h1>{fa?'آفرین! دمو را تمام کردی!':'You finished the demo!'}</h1><p>{t('demoFinished')}</p><a className="btn big yellow" onClick={() => clicked('ending')} href={downloadUrl} target="_blank" rel="noopener noreferrer">{fa?'ادامهٔ بازی در اپ':'Keep playing in the app'}</a><button className="btn" onClick={()=>{setFinished(false);setLevel(null);}}>{t('backToMap')}</button></main> : level ? <Game key={level} demo paused={noHints} onDemoNoHints={()=>setNoHints(true)} onDemoComplete={()=>setFinished(true)} levelNo={level} levelOverride={puzzle} onMap={()=>setLevel(null)} onNext={()=>selectLevel(Math.min(10,level+1))} onShop={download} onCoins={download} /> :
+   {finished ? <main className="demo-ending"><Panda pose="cheer" size={180}/><h1>{fa?'آفرین! دمو را تمام کردی!':'You finished the demo!'}</h1><p>{t('demoFinished')}</p><a className="btn big yellow" onClick={() => clicked('ending')} href={downloadUrl} target="_blank" rel="noopener noreferrer">{fa?'ادامهٔ بازی در اپ':'Keep playing in the app'}</a><button className="btn" onClick={()=>{setFinished(false);setLevel(null);}}>{t('backToMap')}</button></main> : level ? <Game key={level} demo paused={noHints} onDemoNoHints={()=>setNoHints(true)} onDemoComplete={()=>setFinished(true)} levelNo={level} levelOverride={puzzle} onExit={()=>setLevel(null)} onNext={()=>selectLevel(Math.min(10,level+1))} onShop={download} /> :
     <main className="demo-menu">
      <Logotype />
      <h1>{t('demoTitle')}</h1><p>{t('demoDescription')}</p>

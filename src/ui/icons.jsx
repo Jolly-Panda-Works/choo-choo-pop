@@ -26,6 +26,14 @@ export function MapIcon() {
   );
 }
 
+export function HomeIcon() {
+  return (
+    <svg className="gi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M1.5 10.1 11 2.3a1.6 1.6 0 0 1 2 0l9.5 7.8a1.5 1.5 0 0 1-.95 2.65H20v7.5A1.75 1.75 0 0 1 18.25 22H14v-5.5a2 2 0 0 0-4 0V22H5.75A1.75 1.75 0 0 1 4 20.25v-7.5H2.45a1.5 1.5 0 0 1-.95-2.65Z" />
+    </svg>
+  );
+}
+
 export function Coin({ size = 22 }) {
   return <img className="coin-ico" src={`${V5_ART}coin-gold.webp`} width={size} height={size} alt="" draggable="false" />;
 }

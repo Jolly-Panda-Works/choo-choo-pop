@@ -5,7 +5,7 @@ import { sfx } from '../audio.js';
 import { SIDE_VEC, dirBetween, pathConnections, stepOnto, laneForCell, gateIsOuter } from '../game/logic.js';
 import { buildRoute, sampleRoute, trainTravel } from './route.js';
 import { peekMotion, peekPieceOpacity } from './peek.js';
-import { getSprites, getTrainSet, getRailSet, getPeekRailSet } from './sprites.js';
+import { getSprites, getTrainSet, getRailSet, getPeekRailSet, getGrassSet } from './sprites.js';
 import { drawGateArt, LANE_PAINT } from './gateArt.js';
 
 // Strict top-down 2D board drawn on a canvas with the PNG sprites from art/.
@@ -215,6 +215,7 @@ function draw(R, now) {
   const laneOf = new Map();
   R.paths.forEach((p, li) => p.forEach((c) => laneOf.set(c, li)));
   const givenSet = new Set(level.given);
+  const [grassA, grassB] = getGrassSet(R.groundHue);
   g.save();
   g.beginPath();
   g.roundRect(px(-cols / 2), py(-rows / 2), cols * S, rows * S, S * 0.08);
@@ -224,7 +225,7 @@ function draw(R, now) {
       const i = r * cols + c;
       const x = px(c - cols / 2);
       const y = py(r - rows / 2);
-      const img = (r + c) % 2 ? sp.grassA : sp.grassB;
+      const img = (r + c) % 2 ? grassA : grassB;
       g.drawImage(img, x, y, S + 0.6, S + 0.6);
       if (multi && inPath.has(i)) {
         g.globalAlpha = 0.3;
@@ -504,7 +505,7 @@ function draw(R, now) {
   }
 }
 
-export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peekTrail = null, notes = {}, noteMode = false, onNote, evalResult, phase, coach, skin, railSkin, reserveBottom = 0, onPath, onRunDone, interactive = true, stationMotion = false, introAttempt = null, shortIntro = false }) {
+export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peekTrail = null, notes = {}, noteMode = false, onNote, evalResult, phase, coach, skin, railSkin, groundHue = 0, reserveBottom = 0, onPath, onRunDone, interactive = true, stationMotion = false, introAttempt = null, shortIntro = false }) {
   const wrapRef = useRef(null);
   const cvRef = useRef(null);
   const R = useRef({
@@ -555,6 +556,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     r.coach = coach;
     r.skin = skin;
     r.railSkin = railSkin;
+    r.groundHue = groundHue;
     r.onRunDone = () => cbRef.current.onRunDone?.();
     r.stationMotion = stationMotion;
     if (phase === 'play' && introAttempt !== null && r.introAttempt !== introAttempt) {
@@ -586,7 +588,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     }
     r.phase = phase;
     r.dirty = true;
-  }, [level, paths, evalResult, phase, coach, skin, railSkin, reserveBottom, peekUntil, peekTrail, notes, stationMotion, introAttempt, shortIntro]);
+  }, [level, paths, evalResult, phase, coach, skin, railSkin, groundHue, reserveBottom, peekUntil, peekTrail, notes, stationMotion, introAttempt, shortIntro]);
 
   useEffect(() => {
     if (phase !== 'run') return;
