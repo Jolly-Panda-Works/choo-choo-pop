@@ -1,9 +1,9 @@
 // The same paint identifies a lane on its rails and on both of its gates.
 export const LANE_PAINT = [
-  { light: '#8beeaa', body: '#27ad62', edge: '#176847' },
-  { light: '#a0e9ff', body: '#258fe3', edge: '#1d508c' },
-  { light: '#ffe099', body: '#eb8530', edge: '#a14c20' },
-  { light: '#e9c3ff', body: '#a365d9', edge: '#633f97' },
+  { light: '#ffb5a3', body: '#e53b34', edge: '#952820' },
+  { light: '#9abaff', body: '#2355d4', edge: '#173176' },
+  { light: '#d8b7ff', body: '#8242cb', edge: '#4d257d' },
+  { light: '#ffd0e3', body: '#e45391', edge: '#912653' },
 ];
 
 export function drawGateArt(g, gate, S, number, font) {
@@ -18,10 +18,10 @@ export function drawGateArt(g, gate, S, number, font) {
   g.scale(S, S);
   g.beginPath();
   g.roundRect(-0.49, -0.24, 0.98, 0.48, corner);
-  g.shadowColor = '#123b4f70';
+  g.shadowColor = '#3c241b70';
   g.shadowBlur = S * 0.1;
   g.shadowOffsetY = S * 0.06;
-  g.fillStyle = '#22485a';
+  g.fillStyle = '#4c3025';
   g.fill();
   g.shadowColor = 'transparent';
 

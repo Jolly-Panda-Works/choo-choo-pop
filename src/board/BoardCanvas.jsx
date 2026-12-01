@@ -29,8 +29,8 @@ const CLUE_PULSE_MS = 330;
 const PUFF_MS = 610;
 const PARKED = 0.44;
 const INTRO_STAGGER_MS = 85;
-const RUN_RAMP = 0.24;
-const RUN_SECONDS = 1.33;
+const RUN_RAMP = 0.38;
+const RUN_SECONDS = 2.15;
 
 // number badges: the glossy map-stage buttons (yellow = still counting, green = done, pink = too many)
 const CLUE = {
@@ -569,7 +569,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
       }
       const longest = Math.max(...r.routes.map(({ distance }) => distance));
       for (const route of r.routes) {
-        route.runSeconds = RUN_SECONDS * (0.78 + 0.22 * route.distance / longest);
+        route.runSeconds = RUN_SECONDS * (0.88 + 0.12 * route.distance / longest);
         route.speed = stationMotion ? route.distance / (route.runSeconds - RUN_RAMP) : RUN_SPEED;
       }
       r.runStart = performance.now();
