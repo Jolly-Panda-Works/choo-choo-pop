@@ -18,10 +18,6 @@ const FILES = {
   noteDot: 'ui/note-dot-v1.png',
   noteCross: 'ui/note-cross-v1.png',
   straight: 'track/straight.png',
-  // Tunnel gates (v3): green = entry, red = exit. Each image is a capsule lying ACROSS the track; the arrow on it shows
-  // the travel direction in the image's own frame (entry: up, exit: down) - BoardCanvas rotates it per board side.
-  entry: 'gates/entry.png',
-  exit: 'gates/exit.png',
   grassA: 'tiles/grass-a.png',
   grassB: 'tiles/grass-b.png',
   tileStar: 'tiles/star.png',
@@ -180,8 +176,6 @@ export function loadSprites() {
         const s = Object.fromEntries(pairs);
         s.curve = warpCurve(s.straight);
         s.half = halfStraight(s.straight);
-        s.entryTrim = trim(s.entry, 12);
-        s.exitTrim = trim(s.exit, 12);
         s.engineTrim = trim(s.engine);
         s.wagonTrim = trim(s.wagonBlue);
         sprites = s;

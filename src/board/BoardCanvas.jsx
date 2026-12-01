@@ -6,6 +6,7 @@ import { SIDE_VEC, dirBetween, pathConnections, stepOnto, laneForCell, gateIsOut
 import { buildRoute, sampleRoute, trainTravel } from './route.js';
 import { peekMotion, peekPieceOpacity } from './peek.js';
 import { getSprites, getTrainSet, getRailSet, getPeekRailSet } from './sprites.js';
+import { drawGateArt, LANE_PAINT } from './gateArt.js';
 
 // Strict top-down 2D board drawn on a canvas with the PNG sprites from art/.
 // World units: 1 = one cell, x = east, y = south, origin = board centre.
@@ -16,8 +17,7 @@ const boardFont = (size) =>
     ? `900 ${size}px "Merkin", "Vazirmatn Variable", system-ui, sans-serif`
     : `400 ${size}px "Merkin", "Cabin", "Trebuchet MS", system-ui, sans-serif`;
 
-// Tunnel gates: a capsule lying across the track just outside the board edge.
-const GATE_W = 1.06; // length of the capsule across the track (cells)
+// Tunnel gates lie across their track. The gate plane also clips trains in motion.
 const GATE_OUT = 0.17; // gate centre this far beyond the board edge (cells); the train is cut at this plane
 const GATE_EXTENT = GATE_OUT + 0.27; // how far the gate reaches out from the edge, for the layout
 const CAR_LEN = 0.84;
@@ -38,7 +38,6 @@ const CLUE = {
   ok: { btn: 'btnGreen', stroke: '#3f8f1c', fg: '#ffffff' },
   over: { btn: 'btnPink', stroke: '#b8304f', fg: '#ffffff' },
 };
-const LANE_COL = ['#2fa84f', '#2b8de0', '#f08a1a', '#9a4fd8'];
 const lineState = (count, clue) => (count === clue ? 'ok' : count > clue ? 'over' : 'normal');
 
 function layoutFor(level, W, H, reserveBottom) {
@@ -158,15 +157,11 @@ function draw(R, now) {
   const py = (y) => oy + y * S;
   const won = R.phase === 'run' || R.phase === 'won';
 
-  // --- tunnel gates (green = entry, red = exit)
-  // Sprite frame: the capsule lies across the track, the arrow shows the travel direction (entry: up, exit: down).
-  // Entry arrow -> into the board, exit arrow -> out of the board, whatever side of the board the gate sits on.
+  // In gate-local space, up points into the board and down points out.
   const gateOf = (li, which) => {
     const info = level.lanes[li][which];
     const [vx, vy] = SIDE_VEC[info.side];
     const dist = 0.5 + GATE_OUT;
-    const dir = which === 'entry' ? [-vx, -vy] : [vx, vy];
-    const base = which === 'entry' ? -Math.PI / 2 : Math.PI / 2;
     return {
       li,
       which,
@@ -174,7 +169,7 @@ function draw(R, now) {
       vy,
       cx: px(info.c - cols / 2 + 0.5 + vx * dist),
       cy: py(info.r - rows / 2 + 0.5 + vy * dist),
-      rot: Math.atan2(dir[1], dir[0]) - base,
+      rot: (info.side - 2) * Math.PI / 2,
     };
   };
   const gates = level.lanes.flatMap((_, li) => [gateOf(li, 'entry'), gateOf(li, 'exit')]);
@@ -195,37 +190,6 @@ function draw(R, now) {
     g.closePath();
     g.clip();
   };
-  const drawGate = (gt) => {
-    const sprite = sp[gt.which];
-    const t = sp[gt.which + 'Trim'];
-    const k = (GATE_W * S) / t.w;
-    g.save();
-    g.translate(gt.cx, gt.cy);
-    g.rotate(gt.rot);
-    g.shadowColor = 'rgba(10,50,70,0.4)';
-    g.shadowBlur = S * 0.12;
-    g.shadowOffsetY = S * 0.05;
-    g.drawImage(sprite, -(t.x + t.w / 2) * k, -(t.y + t.h / 2) * k, sprite.width * k, sprite.height * k);
-    g.restore();
-    if (multi) {
-      // lane badge: coloured disc with the lane number, so a child can match entry and exit
-      const bx = gt.cx + gt.vx * S * 0.02;
-      const by = gt.cy + gt.vy * S * 0.02;
-      g.beginPath();
-      g.arc(bx, by, S * 0.2, 0, Math.PI * 2);
-      g.fillStyle = LANE_COL[gt.li % 4];
-      g.fill();
-      g.lineWidth = S * 0.05;
-      g.strokeStyle = '#fff';
-      g.stroke();
-      g.fillStyle = '#fff';
-      g.font = boardFont(S * 0.26);
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(formatNumber(gt.li + 1), bx, by + S * 0.01);
-    }
-  };
-
   // --- board frame
   const bx = px(-cols / 2) - 0.17 * S;
   const by = py(-rows / 2) - 0.17 * S;
@@ -264,7 +228,7 @@ function draw(R, now) {
       g.drawImage(img, x, y, S + 0.6, S + 0.6);
       if (multi && inPath.has(i)) {
         g.globalAlpha = 0.3;
-        g.fillStyle = LANE_COL[laneOf.get(i) % 4];
+        g.fillStyle = LANE_PAINT[laneOf.get(i) % LANE_PAINT.length].body;
         g.fillRect(x, y, S + 0.6, S + 0.6);
         g.globalAlpha = 1;
       }
@@ -515,7 +479,7 @@ function draw(R, now) {
   }
 
   // --- gates on top: the train comes out of / goes into them
-  for (const gt of gates) drawGate(gt);
+  for (const gate of gates) drawGateArt(g, gate, S, formatNumber(gate.li + 1), boardFont(S * 0.22));
 
   // --- coach finger (always on top)
   const gh = R.coach?.ghost;
