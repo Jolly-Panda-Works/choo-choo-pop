@@ -172,6 +172,44 @@ html:lang(fa) .modal .win-title { font-family: 'Vazirmatn Variable', 'Noto Sans 
 .modal-station-result .win-title { font-size: clamp(18px, 7cqw, 28px); }
 .modal-station-result .win-stars img { width: min(15cqw, 58px); height: auto; }
 .modal-station-result .modal-panda { bottom: calc(100% - 12px); }
+.celebrating-panda {
+  transform-origin: 50% 88%;
+  animation: panda-cheer-hop 640ms ease-in-out both;
+}
+.station-burst {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(100% - 36px);
+  width: min(66%, 220px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  background: url('/choo-choo-pop-assets/art/ui/railway-motion.png') 0 100% / 1200% 400% no-repeat;
+  animation: station-stars-burst 650ms steps(11, jump-end) both;
+}
+.earned-star { animation: earned-star-pop 390ms cubic-bezier(0.2, 0.7, 0.25, 1) both; }
+@keyframes panda-cheer-hop {
+  0% { translate: 0 8px; scale: 1.06 0.87; rotate: -3deg; }
+  36% { translate: 0 -18px; scale: 0.96 1.08; rotate: 3deg; }
+  68% { translate: 0 0; scale: 1.045 0.96; rotate: -1deg; }
+  100% { translate: 0 0; scale: 1; rotate: 0deg; }
+}
+@keyframes station-stars-burst { to { background-position: 100% 100%; } }
+@keyframes earned-star-pop {
+  0% { opacity: 0; scale: 0.25; translate: 0 8px; }
+  68% { opacity: 1; scale: 1.16; translate: 0 -2px; }
+  100% { opacity: 1; scale: 1; translate: 0 0; }
+}
+.on-game .topbar h2 { animation: station-sign-in 350ms 80ms cubic-bezier(0.2, 0.75, 0.3, 1) both; }
+@keyframes station-sign-in {
+  from { opacity: 0; translate: 0 -10px; scale: 0.92; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebrating-panda, .earned-star, .on-game .topbar h2 { animation: none !important; }
+  .station-burst { display: none; }
+}
 .modal-station-result .modal-actions .btn {
   --cap: clamp(14px, 5.5cqw, 22px);
   font-size: clamp(14px, 5cqw, 20px);
@@ -620,10 +658,10 @@ button:active:not(:disabled) { scale: 0.92; }
 .cloudwipe { position: fixed; inset: 0; z-index: 900; overflow: hidden; pointer-events: auto; touch-action: none; }
 .cw-fill { position: absolute; inset: 0; background: linear-gradient(#eaf8ff, #cfeefa); opacity: 0; }
 .cw-cloud { position: absolute; height: auto; pointer-events: none; will-change: transform; filter: drop-shadow(0 6px 8px rgba(40, 140, 180, 0.18)); transform: translateX(calc(var(--sx) * 1vw)) scaleX(var(--flip)); }
-.cloudwipe.in .cw-cloud { animation: cw-in 0.5s cubic-bezier(0.2, 0.75, 0.3, 1) var(--d) both; }
-.cloudwipe.out .cw-cloud { animation: cw-out 0.5s cubic-bezier(0.55, 0, 0.8, 0.35) var(--d) both; }
-.cloudwipe.in .cw-fill { animation: cw-fill-in 0.28s ease-out 0.4s both; }
-.cloudwipe.out .cw-fill { animation: cw-fill-out 0.25s ease-in both; }
+.cloudwipe.in .cw-cloud { animation: cw-in 0.32s cubic-bezier(0.2, 0.75, 0.3, 1) var(--d) both; }
+.cloudwipe.out .cw-cloud { animation: cw-out 0.31s cubic-bezier(0.55, 0, 0.8, 0.35) var(--d) both; }
+.cloudwipe.in .cw-fill { animation: cw-fill-in 0.16s ease-out 0.24s both; }
+.cloudwipe.out .cw-fill { animation: cw-fill-out 0.22s ease-in both; }
 @keyframes cw-in { from { transform: translateX(calc(var(--sx) * 1vw)) scaleX(var(--flip)); } to { transform: translateX(0) scaleX(var(--flip)); } }
 @keyframes cw-out { from { transform: translateX(0) scaleX(var(--flip)); } to { transform: translateX(calc(var(--sx) * 1vw)) scaleX(var(--flip)); } }
 @keyframes cw-fill-in { to { opacity: 1; } }

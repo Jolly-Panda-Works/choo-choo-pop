@@ -174,7 +174,9 @@ export async function loadLook(kind, id) {
 
 export function loadSprites() {
   if (!spritesPromise) {
-    spritesPromise = Promise.all(Object.entries(FILES).map(([k, f]) => loadImage(ART + f).then((im) => [k, im]))).then(
+    const artwork = Object.entries(FILES).map(([k, f]) => loadImage(ART + f).then((im) => [k, im]));
+    const motion = loadImage(ART + 'ui/railway-motion.png').then((im) => ['motion', im], () => ['motion', null]);
+    spritesPromise = Promise.all([...artwork, motion]).then(
       (pairs) => {
         const s = Object.fromEntries(pairs);
         s.curve = warpCurve(s.straight);

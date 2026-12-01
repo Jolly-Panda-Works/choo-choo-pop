@@ -1,0 +1,98 @@
+.promo-shell {
+  display: grid;
+  grid-template-columns: minmax(230px, 310px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  min-height: 100dvh;
+  height: 100%;
+  overflow: auto;
+  padding: 16px;
+  background: #19212a;
+  color: #eef4fa;
+}
+
+.promo-controls {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  background: #26323e;
+  border-radius: 12px;
+}
+
+.promo-controls h1 { margin: 0; font-size: 19px; }
+.promo-controls p, .promo-controls output { margin: 0; font-size: 13px; line-height: 1.65; }
+.promo-controls :is(p, small) { color: #c7d2df; }
+.promo-controls fieldset { border: 1px solid #576778; border-radius: 8px; padding: 4px 10px 8px; margin: 0; }
+.promo-controls legend { padding-inline: 5px; font-size: 13px; }
+.promo-controls label { display: flex; align-items: center; gap: 6px; padding-block: 6px; cursor: pointer; }
+.promo-controls small { margin-inline-start: auto; white-space: nowrap; }
+.promo-controls input { accent-color: #9deee3; }
+.promo-play, .promo-detach { padding: 9px 10px; border-radius: 6px; text-align: center; }
+.promo-play { color: #132d2b; background: #a4eee2; }
+.promo-detach { color: inherit; border: 1px solid #647484; text-decoration: none; }
+.promo-shell :focus-visible { outline: 2px solid #a4eee2; outline-offset: 3px; }
+
+.promo-preview {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  width: 100%;
+  margin: auto;
+}
+
+.app.promo-frame {
+  aspect-ratio: 9 / 16;
+  width: min(100%, 540px, calc((100dvh - 32px) * 9 / 16));
+  height: auto;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: inline-size;
+  color: #1f5662;
+  background: #8fd6f0;
+  padding: 0;
+}
+
+.promo-shell.capture-only {
+  grid-template-columns: minmax(0, 1fr);
+  background: #000;
+  padding: 0;
+}
+
+.capture-only .promo-frame {
+  width: min(100%, calc(100dvh * 9 / 16));
+  cursor: pointer;
+}
+
+.promo-hook, .promo-reaction, .promo-board, .promo-end { position: absolute; }
+.promo-hook { inset: 5% 4% auto; text-align: center; }
+.promo-hook h2 { margin: 0; font-size: 8.9cqw; line-height: 1.4; }
+.promo-board { inset: 18% 0 23%; direction: ltr; pointer-events: none; }
+.promo-reaction {
+  inset: auto 5% 5%;
+  height: 18%;
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+}
+.promo-reaction .panda, .promo-end .panda { max-height: 100%; max-width: 50%; object-fit: contain; }
+.promo-reaction .panda { height: 100% !important; }
+.promo-reaction .station-burst { left: auto; right: 0; bottom: 8%; width: 40%; transform: none; }
+.promo-reaction p, .promo-end p { font-size: 6.4cqw; line-height: 1.4; text-align: center; margin: 0; }
+.promo-reaction p { flex: 1; }
+.promo-end {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6cqw;
+}
+.promo-end .logotype { width: 82%; max-height: 30%; }
+.promo-end .panda { height: 34cqw !important; }
+.promo-end p { color: #194f44; }
+
+@media (max-width: 650px) {
+  .promo-shell { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; }
+  .promo-preview { grid-row: 1; }
+  .capture-only { align-content: center; }
+}

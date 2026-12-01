@@ -1,0 +1,132 @@
+<Rive version="1" kind="fragment">
+  <ImageAsset id="0:1" name="Steam sprite" file="../../../public/choo-choo-pop-assets/art/train/smoke.png"/>
+  <ImageAsset id="0:2" name="Gold star" file="../../../public/choo-choo-pop-assets/art/map/ui/star-gold.webp"/>
+
+  <Artboard id="0:10" name="Rail" width="72" height="72">
+    <Fill><SolidColor colorValue="FF000000" name="Capture matte"/></Fill>
+    <Node id="0:11" name="Rail snap" x="36" y="36">
+      <Shape x="-21" y="-19" rotation="-0.8" name="Top left spark">
+        <Rectangle width="10" height="3" cornerRadiusTL="1.5" cornerRadiusTR="1.5" cornerRadiusBL="1.5" cornerRadiusBR="1.5"/>
+        <Fill><SolidColor colorValue="FFFFED9A"/></Fill>
+      </Shape>
+      <Shape x="21" y="-19" rotation="0.8" name="Top right spark">
+        <Rectangle width="10" height="3"/>
+        <Fill><SolidColor colorValue="FFFFED9A"/></Fill>
+      </Shape>
+      <Shape x="-21" y="19" rotation="0.8" name="Bottom left spark">
+        <Rectangle width="10" height="3"/>
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </Shape>
+      <Shape x="21" y="19" rotation="-0.8" name="Bottom right spark">
+        <Rectangle width="10" height="3"/>
+        <Fill><SolidColor colorValue="FFFFFFFF"/></Fill>
+      </Shape>
+    </Node>
+    <LinearAnimation id="0:12" name="Snap" duration="22">
+      <KeyedObject objectId="0:11">
+        <KeyedProperty propertyKey="16">
+          <KeyFrameDouble value="0.56" interpolationType="linear"/>
+          <KeyFrameDouble value="1.03" frame="8" interpolationType="linear"/>
+          <KeyFrameDouble value="1.21" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="17">
+          <KeyFrameDouble value="0.56" interpolationType="linear"/>
+          <KeyFrameDouble value="1.03" frame="8" interpolationType="linear"/>
+          <KeyFrameDouble value="1.21" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble value="1" interpolationType="linear"/>
+          <KeyFrameDouble value="0.8" frame="5" interpolationType="linear"/>
+          <KeyFrameDouble value="0" frame="22"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard id="0:20" name="Clue" width="72" height="72">
+    <Fill><SolidColor colorValue="FF000000" name="Capture matte"/></Fill>
+    <Shape id="0:21" name="Ready signal" x="36" y="36">
+      <Ellipse width="52" height="52" originX="0.5" originY="0.5"/>
+      <Stroke thickness="3"><SolidColor colorValue="FFA3F66F"/></Stroke>
+    </Shape>
+    <LinearAnimation id="0:22" name="Confirm" duration="22">
+      <KeyedObject objectId="0:21">
+        <KeyedProperty propertyKey="16">
+          <KeyFrameDouble value="0.68" interpolationType="linear"/>
+          <KeyFrameDouble value="1.25" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="17">
+          <KeyFrameDouble value="0.68" interpolationType="linear"/>
+          <KeyFrameDouble value="1.25" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble value="1" interpolationType="linear"/>
+          <KeyFrameDouble value="0.75" frame="8" interpolationType="linear"/>
+          <KeyFrameDouble value="0" frame="22"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard id="0:30" name="Steam" width="72" height="72">
+    <Fill><SolidColor colorValue="FF000000" name="Capture matte"/></Fill>
+    <Node id="0:31" name="Puff" x="36" y="40">
+      <Image assetId="0:1" name="Steam" scaleX="0.43" scaleY="0.43"/>
+    </Node>
+    <LinearAnimation id="0:32" name="Drift" duration="22">
+      <KeyedObject objectId="0:31">
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble value="42" interpolationType="linear"/>
+          <KeyFrameDouble value="27" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="16">
+          <KeyFrameDouble value="0.33" interpolationType="linear"/>
+          <KeyFrameDouble value="1.15" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="17">
+          <KeyFrameDouble value="0.33" interpolationType="linear"/>
+          <KeyFrameDouble value="1.15" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble value="0.85" interpolationType="linear"/>
+          <KeyFrameDouble value="0.65" frame="6" interpolationType="linear"/>
+          <KeyFrameDouble value="0" frame="22"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard id="0:40" name="Cheer" width="72" height="72">
+    <Fill><SolidColor colorValue="FF000000" name="Capture matte"/></Fill>
+    <Node id="0:41" name="Celebration" x="36" y="40">
+      <Image x="-21" y="-10" rotation="-0.3" assetId="0:2" scaleX="0.031" scaleY="0.031" name="Left star"/>
+      <Image x="0" y="-23" assetId="0:2" scaleX="0.042" scaleY="0.042" name="Top star"/>
+      <Image x="22" y="-10" rotation="0.3" assetId="0:2" scaleX="0.027" scaleY="0.027" name="Right star"/>
+    </Node>
+    <LinearAnimation id="0:42" name="Celebrate" duration="22">
+      <KeyedObject objectId="0:41">
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble value="51" interpolationType="linear"/>
+          <KeyFrameDouble value="38" frame="10" interpolationType="linear"/>
+          <KeyFrameDouble value="34" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="16">
+          <KeyFrameDouble value="0.43" interpolationType="linear"/>
+          <KeyFrameDouble value="1.05" frame="10" interpolationType="linear"/>
+          <KeyFrameDouble value="1.16" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="17">
+          <KeyFrameDouble value="0.43" interpolationType="linear"/>
+          <KeyFrameDouble value="1.05" frame="10" interpolationType="linear"/>
+          <KeyFrameDouble value="1.16" frame="22"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble value="0" interpolationType="linear"/>
+          <KeyFrameDouble value="1" frame="4" interpolationType="linear"/>
+          <KeyFrameDouble value="1" frame="12" interpolationType="linear"/>
+          <KeyFrameDouble value="0" frame="22"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

@@ -1,5 +1,4 @@
 import { ART, UI_ART, V5_ART } from '../board/sprites.js';
-import { ua, uaDelay } from '../anim/ua.js';
 
 // Shared gradients for the glossy icons (rendered once by <IconDefs /> in App.jsx).
 export function IconDefs() {
@@ -60,8 +59,8 @@ export function Stars({ n, size = 16, className = '', pop = false }) {
             height={Math.round(size * 0.95)}
             alt=""
             draggable="false"
-            className={pop && on ? ua('win-popup-stars-star-animation') : ''}
-            style={pop && on ? uaDelay(0.35 + i * 0.32) : undefined}
+            className={pop && on ? 'earned-star' : ''}
+            style={pop && on ? { animationDelay: `${180 + i * 125}ms` } : undefined}
           />
         );
       })}

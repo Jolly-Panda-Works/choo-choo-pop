@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { currentLang } from '../store.js';
 import { formatNumber } from '../i18n.js';
+import { sfx } from '../audio.js';
 import { SIDE_VEC, pathConnections, stepOnto, laneForCell, gateIsOuter } from '../game/logic.js';
-import { buildRoute, sampleRoute } from './route.js';
+import { buildRoute, sampleRoute, trainTravel } from './route.js';
 import { getSprites, getTrainSet, getRailSet } from './sprites.js';
 
 // Strict top-down 2D board drawn on a canvas with the PNG sprites from art/.
@@ -22,6 +23,9 @@ const CAR_LEN = 0.84;
 const CAR_GAP = 0.9;
 export const TRAIN_LENGTH = CAR_GAP * 4;
 const RUN_SPEED = 8; // cells per second
+const RAIL_SNAP_MS = 230;
+const CLUE_PULSE_MS = 330;
+const PUFF_MS = 610;
 
 // number badges: the glossy map-stage buttons (yellow = still counting, green = done, pink = too many)
 const CLUE = {
@@ -69,6 +73,13 @@ function drawTile(g, img, cx, cy, S, k, scale = 1) {
   g.rotate((k * Math.PI) / 2);
   g.drawImage(img, (-S * scale) / 2, (-S * scale) / 2, S * scale, S * scale);
   g.restore();
+}
+
+// Twelve frames per row of the Rive CLI render. The final frame is transparent.
+function drawMotion(g, sheet, row, progress, x, y, size) {
+  if (!sheet || progress < 0 || progress >= 1) return;
+  const frame = Math.floor(progress * 12);
+  g.drawImage(sheet, frame * 72, row * 72, 72, 72, x - size / 2, y - size / 2, size, size);
 }
 
 function drawFinger(g, x, y, scale, pressed) {
@@ -287,15 +298,16 @@ function draw(R, now) {
     path.forEach((cell, i) => {
       seen.add(cell);
       if (!R.appear.has(cell)) R.appear.set(cell, now);
-      const age = Math.min(1, (now - R.appear.get(cell)) / 170);
-      const e = 1 - Math.pow(1 - age, 3);
+      const age = R.reduceMotion ? 1 : Math.min(1, (now - R.appear.get(cell)) / RAIL_SNAP_MS);
+      const bounce = 1 - 0.38 * (1 - age) ** 3 + 0.14 * Math.sin(Math.PI * age) * (1 - age);
       const [a, b] = conns[i];
       const { kind, k } = pieceTurns(a, b);
       const cx = px((cell % cols) - cols / 2 + 0.5);
       const cy = py(Math.floor(cell / cols) - rows / 2 + 0.5);
       const rails = getRailSet(R.railSkin);
       const img = kind === 'curve' ? rails.curve : kind === 'half' ? rails.half : rails.straight;
-      drawTile(g, img, cx, cy, S + 0.5, k, 0.6 + 0.4 * e);
+      drawMotion(g, sp.motion, 0, age, cx, cy, S * 1.14);
+      drawTile(g, img, cx, cy, S + 0.5, k, bounce);
     });
   });
   for (const key of [...R.appear.keys()]) if (!seen.has(key)) R.appear.delete(key);
@@ -325,14 +337,16 @@ function draw(R, now) {
   }
 
   // --- numbers
-  const drawClue = (n, state, wx, wy, pulse) => {
+  const drawClue = (n, state, wx, wy, signalAt) => {
     const st = CLUE[state];
     const x = px(wx);
     const y = py(wy);
-    const rad = S * 0.3;
+    const age = signalAt == null || R.reduceMotion ? 1 : Math.min(1, (now - signalAt) / CLUE_PULSE_MS);
+    const rad = S * 0.3 * (1 + 0.17 * Math.sin(age * Math.PI) * (1 - age));
     const img = sp[st.btn];
     const w = rad * 2 * 1.36; // the sprite includes its white rim and base plate
     const h = w * (370 / 380);
+    drawMotion(g, sp.motion, 1, age, x, y, S * 1.13);
     g.drawImage(img, x - w / 2, y - h * 0.46, w, h);
     g.font = boardFont(S * 0.4);
     g.textAlign = 'center';
@@ -344,7 +358,7 @@ function draw(R, now) {
     if (state !== 'normal') g.strokeText(label, x, y + S * 0.02);
     g.fillStyle = st.fg;
     g.fillText(label, x, y + S * 0.02);
-    if (pulse) {
+    if (R.coach?.clues) {
       const k = 1 + 0.14 * Math.sin(now / 200);
       g.beginPath();
       g.arc(x, y, rad * 1.3 * k, 0, Math.PI * 2);
@@ -354,10 +368,10 @@ function draw(R, now) {
     }
   };
   level.colClues.forEach((n, c) =>
-    drawClue(n, lineState(R.counts.cols[c], n), c - cols / 2 + 0.5, lay.topClue, R.coach?.clues),
+    drawClue(n, lineState(R.counts.cols[c], n), c - cols / 2 + 0.5, lay.topClue, R.cluePulses.cols[c]),
   );
   level.rowClues.forEach((n, r) =>
-    drawClue(n, lineState(R.counts.rows[r], n), lay.rightClue, r - rows / 2 + 0.5, R.coach?.clues),
+    drawClue(n, lineState(R.counts.rows[r], n), lay.rightClue, r - rows / 2 + 0.5, R.cluePulses.rows[r]),
   );
   if (R.coach?.star) {
     for (const gi of level.given) {
@@ -373,15 +387,25 @@ function draw(R, now) {
   // --- trains: clip each car as it crosses a gate, since a route can curve behind an interior gate
   if (R.phase === 'run' && R.routes && !R.done) {
     const set = getTrainSet(R.skin);
+    const seconds = Math.max(0, (now - R.runStart) / 1000);
     let allGone = true;
     R.routes.forEach((rt, li) => {
-      const d = rt.gateIn - 0.45 + ((now - R.runStart) / 1000) * RUN_SPEED;
-      if (d - 3 * CAR_GAP - CAR_LEN * 0.5 > rt.gateOut) return;
+      const start = rt.gateIn - 0.45;
+      const end = rt.gateOut + 3 * CAR_GAP + CAR_LEN * 0.5;
+      const distance = end - start;
+      const traveled = R.runLinear ? seconds * RUN_SPEED : trainTravel(seconds, distance, RUN_SPEED);
+      if (traveled >= distance) return;
+      const d = start + traveled;
       allGone = false;
-      if (now - R.lastPuff > 75 && d > rt.gateIn && d < rt.gateOut) {
+      if (!R.reduceMotion && now - (R.lastPuff[li] ?? -Infinity) > 120 && d > rt.gateIn && d < rt.gateOut) {
         const head = sampleRoute(rt, d);
-        R.lastPuff = now;
-        R.puffs.push({ x: head.x + Math.cos(head.ang) * 0.2, y: head.z + Math.sin(head.ang) * 0.2, born: now, vx: (Math.random() - 0.5) * 0.5, vy: -0.35 - Math.random() * 0.3 });
+        R.lastPuff[li] = now;
+        R.puffs.push({ x: head.x + Math.cos(head.ang) * 0.2, y: head.z + Math.sin(head.ang) * 0.2, born: now, size: 0.86 });
+      }
+      if (!R.reduceMotion && !R.arrivals[li] && d >= rt.gateOut) {
+        R.arrivals[li] = true;
+        const exit = gates[li * 2 + 1];
+        R.puffs.push({ x: (exit.cx - ox) / S, y: (exit.cy - oy) / S, born: now, size: 1.14 });
       }
       for (let i = 3; i >= 0; i--) {
         const dd = d - i * CAR_GAP;
@@ -394,7 +418,9 @@ function draw(R, now) {
         if (dd < rt.gateIn + CAR_LEN) clipInside(gates[li * 2]);
         if (dd > rt.gateOut - CAR_LEN) clipInside(gates[li * 2 + 1]);
         g.translate(px(s.x), py(s.z));
-        g.rotate(s.ang);
+        const sway = R.reduceMotion ? 0 : Math.sin(seconds * 22 - i * 0.9) * (i === 0 ? 0.022 : 0.036);
+        g.rotate(s.ang + sway);
+        g.scale(1 + sway * 0.65, 1 - sway * 0.65);
         g.shadowColor = 'rgba(30,20,10,0.3)';
         g.shadowBlur = S * 0.1;
         g.shadowOffsetY = S * 0.04;
@@ -404,19 +430,24 @@ function draw(R, now) {
     });
     if (allGone) {
       R.done = true;
+      R.stopTrain?.();
+      R.stopTrain = null;
       R.onRunDone?.();
     }
   }
-  R.puffs = R.puffs.filter((p) => now - p.born < 800);
+  R.puffs = R.puffs.filter((p) => now - p.born < PUFF_MS);
   for (const p of R.puffs) {
-    const age = (now - p.born) / 800;
-    const x = px(p.x + p.vx * age);
-    const y = py(p.y + p.vy * age);
-    const s = S * (0.22 + 0.4 * age);
-    g.globalAlpha = 0.9 * (1 - age);
-    g.drawImage(sp.smoke, x - s / 2, y - s / 2, s, s);
+    const age = (now - p.born) / PUFF_MS;
+    const x = px(p.x);
+    const y = py(p.y);
+    if (sp.motion) drawMotion(g, sp.motion, 2, age, x, y, p.size * S);
+    else {
+      const size = S * p.size * (0.22 + 0.4 * age);
+      g.globalAlpha = 0.9 * (1 - age);
+      g.drawImage(sp.smoke, x - size / 2, y - size / 2 - S * age * 0.28, size, size);
+      g.globalAlpha = 1;
+    }
   }
-  g.globalAlpha = 1;
 
   // --- gates on top: the train comes out of / goes into them
   for (const gt of gates) drawGate(gt);
@@ -429,7 +460,9 @@ function draw(R, now) {
     const hold = 0.55;
     const total = Math.max(1, pts.length - 1) / speed;
     const cycle = total + hold * 2;
-    const tt = (now / 1000) % cycle;
+    const tt = gh.startedAt == null
+      ? (now / 1000) % cycle
+      : hold + Math.max(0, Math.min(1, (now - gh.startedAt) / gh.duration)) * total;
     let p = 0;
     if (tt > hold) p = Math.min(1, (tt - hold) / total) * (pts.length - 1);
     const i = Math.max(0, Math.min(pts.length - 2, Math.floor(p)));
@@ -442,13 +475,13 @@ function draw(R, now) {
   }
 }
 
-export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peekTrail = null, notes = {}, noteMode = false, onNote, evalResult, phase, coach, skin, railSkin, reserveBottom = 0, onPath, onRunDone }) {
+export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peekTrail = null, notes = {}, noteMode = false, onNote, evalResult, phase, coach, skin, railSkin, reserveBottom = 0, onPath, onRunDone, interactive = true }) {
   const wrapRef = useRef(null);
   const cvRef = useRef(null);
   const R = useRef({
     appear: new Map(),
     puffs: [],
-    lastPuff: 0,
+    cluePulses: { rows: [], cols: [] },
     dirty: true,
     ready: false,
     paths: [],
@@ -467,6 +500,20 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     r.notes = notes;
     r.peekUntil = peekUntil;
     r.peekTrail = peekTrail;
+    if (levelChanged) {
+      r.appear = new Map(paths.flat().map((cell) => [cell, -Infinity]));
+      r.cluePulses = { rows: [], cols: [] };
+      if (r.W) r.lay = layoutFor(level, r.W, r.H, reserveBottom);
+    } else {
+      const now = performance.now();
+      for (const axis of ['rows', 'cols']) {
+        const clues = axis === 'rows' ? level.rowClues : level.colClues;
+        evalResult.counts[axis].forEach((count, i) => {
+          if (count !== clues[i]) delete r.cluePulses[axis][i];
+          else if (r.counts[axis][i] !== count) r.cluePulses[axis][i] = now;
+        });
+      }
+    }
     r.counts = evalResult.counts;
     r.coach = coach;
     r.skin = skin;
@@ -475,20 +522,29 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     if (phase === 'run' && r.phase !== 'run') {
       r.routes = paths.map((pp, li) => buildRoute(level, level.lanes[li], pathConnections(level, pp, li), pp, GATE_OUT));
       r.runStart = performance.now();
+      r.runLinear = r.reduceMotion;
       r.done = false;
       r.puffs = [];
+      r.lastPuff = [];
+      r.arrivals = [];
     }
     if (phase === 'play') {
       r.routes = null;
       r.done = false;
     }
     r.phase = phase;
-    if (levelChanged && r.W) {
-      r.lay = layoutFor(level, r.W, r.H, reserveBottom);
-      r.appear = new Map();
-    }
     r.dirty = true;
   }, [level, paths, evalResult, phase, coach, skin, railSkin, reserveBottom, peekUntil, peekTrail, notes]);
+
+  useEffect(() => {
+    if (phase !== 'run') return;
+    const r = R.current;
+    r.stopTrain = sfx.train();
+    return () => {
+      r.stopTrain?.();
+      r.stopTrain = null;
+    };
+  }, [phase]);
 
   // size + render loop
   useEffect(() => {
@@ -512,6 +568,14 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
     resize();
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncMotion = () => {
+      r.reduceMotion = motion.matches;
+      r.dirty = true;
+      if (r.reduceMotion) r.puffs = [];
+    };
+    syncMotion();
+    motion.addEventListener('change', syncMotion);
     r.ready = true;
     let raf;
     let lastGlint = 0;
@@ -520,7 +584,10 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
       raf = requestAnimationFrame(loop);
       if (app.classList.contains('popup-open')) return; // the board is hidden behind a popup
       const animating =
-        r.coach || r.peekUntil > t || r.phase === 'run' || r.puffs.length > 0 || [...r.appear.values()].some((t0) => t - t0 < 220);
+        r.coach || r.peekUntil > t || (r.phase === 'run' && !r.done) || r.puffs.length > 0 || (!r.reduceMotion &&
+          ([...r.appear.values()].some((t0) => t - t0 < RAIL_SNAP_MS) ||
+            r.cluePulses.rows.some((t0) => t - t0 < CLUE_PULSE_MS) ||
+            r.cluePulses.cols.some((t0) => t - t0 < CLUE_PULSE_MS)));
       // the glint of the gold stars is slow: 20 frames a second are enough
       const glint = r.phase === 'play' && r.level?.given.length > 0 && t - lastGlint > 50;
       if (!r.dirty && !animating && !glint) return;
@@ -532,6 +599,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      motion.removeEventListener('change', syncMotion);
     };
   }, []);
 
@@ -557,7 +625,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
       op(next);
     }
   };
-  const enabled = phase === 'play';
+  const enabled = interactive && phase === 'play';
   const onDown = (e) => {
     if (!enabled) return;
     const [x, y] = world(e);

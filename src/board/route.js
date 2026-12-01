@@ -96,3 +96,14 @@ export function sampleRoute(route, d) {
   const ang = Math.atan2(pts[hi][1] - pts[lo][1], pts[hi][0] - pts[lo][0]);
   return { x, z, ang };
 }
+
+/** Travel in world units, with short ramps before cruising and leaving the board. */
+export function trainTravel(seconds, distance, speed, ramp = 0.22) {
+  ramp = Math.min(ramp, distance / speed);
+  const duration = distance / speed + ramp;
+  const remaining = duration - seconds;
+  if (remaining <= 0) return distance;
+  if (seconds < ramp) return speed * seconds ** 2 / (2 * ramp);
+  if (remaining < ramp) return distance - speed * remaining ** 2 / (2 * ramp);
+  return speed * (seconds - ramp / 2);
+}

@@ -1,6 +1,7 @@
 import { getState, subscribe } from './store.js';
 
 let ctx = null;
+let soundsPending;
 function ac() {
   if (!ctx) {
     const C = window.AudioContext || window.webkitAudioContext;
@@ -11,60 +12,49 @@ function ac() {
   return ctx;
 }
 
-function tone(freq, dur = 0.12, type = 'sine', vol = 0.16, delay = 0, slideTo = null) {
-  if (!getState().sound) return;
-  const c = ac();
-  if (!c) return;
-  const t0 = c.currentTime + delay;
-  const o = c.createOscillator();
-  const g = c.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t0);
-  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(c.destination);
-  o.start(t0);
-  o.stop(t0 + dur + 0.02);
-}
-
-// Sound effects of the game (public/choo-choo-pop-assets/sfx, from the GUI pack). Loaded once at start.
-const SOUNDS = ['click', 'lay', 'undo', 'error', 'open', 'close', 'coins', 'hint', 'win', 'levelup', 'wheel-open', 'wheel-spin'];
+const SOUNDS = [
+  ...['click', 'lay', 'undo', 'error', 'open', 'close', 'coins', 'hint', 'win', 'levelup', 'wheel-open', 'wheel-spin'].map(name => name + '.mp3'),
+  'rail-place.wav', 'train-whistle.wav', 'train-wheels.wav', 'stage-clear.wav',
+];
 const buffers = {};
 export async function loadSounds() {
   const c = ac();
   if (!c) return;
-  await Promise.all(
-    SOUNDS.map(async (name) => {
+  soundsPending ??= Promise.all(
+    SOUNDS.map(async (file) => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}choo-choo-pop-assets/sfx/${name}.mp3`);
-        buffers[name] = await c.decodeAudioData(await res.arrayBuffer());
+        const res = await fetch(`${import.meta.env.BASE_URL}choo-choo-pop-assets/sfx/${file}`);
+        if (res.ok) buffers[file.split('.')[0]] = await c.decodeAudioData(await res.arrayBuffer());
       } catch (e) {
         /* that one sound stays silent */
       }
     }),
   );
+  return soundsPending;
 }
 
-function play(name, { vol = 0.7, rate = 1 } = {}) {
+function play(name, { vol = 0.7, rate = 1, loop = false } = {}) {
   if (!getState().sound || !buffers[name]) return;
   const c = ac();
   const src = c.createBufferSource();
   const g = c.createGain();
   src.buffer = buffers[name];
   src.playbackRate.value = rate;
+  src.loop = loop;
   g.gain.value = vol;
   src.connect(g).connect(c.destination);
   src.start();
+  return { src, gain: g.gain };
 }
 
 // Background music: one bright loop, streamed from the file (decoding 74 s of it would hold 26 MB in memory).
 // Off in Settings and while the app is in the background.
 const MUSIC_VOL = 0.22;
 let music = null;
+let rollingTrains = 0;
 function syncMusic() {
   if (!music) return;
+  music.volume = rollingTrains && getState().sound ? 0.13 : MUSIC_VOL;
   if (getState().music && !document.hidden) music.play().catch(() => {});
   else music.pause();
 }
@@ -72,7 +62,6 @@ function startMusic() {
   if (music) return;
   music = new Audio(`${import.meta.env.BASE_URL}choo-choo-pop-assets/music/loop.mp3`);
   music.loop = true;
-  music.volume = MUSIC_VOL;
   syncMusic();
 }
 /** Browsers only allow sound after a tap, so the music starts on the first one. */
@@ -93,7 +82,8 @@ export function buzz(ms = 12) {
 
 export const sfx = {
   lay(n = 0) {
-    play('lay', { rate: 0.9 + Math.min(n, 24) * 0.03 }); // climbs as the rail gets longer
+    const rate = 0.96 + (n % 4) * 0.035;
+    if (!play('rail-place', { vol: 0.34, rate })) play('lay', { rate });
     buzz(8);
   },
   undo() {
@@ -119,16 +109,27 @@ export const sfx = {
     play('error');
     buzz(30);
   },
-  whistle() {
-    tone(900, 0.22, 'sine', 0.12, 0, 1250);
-    tone(1250, 0.3, 'sine', 0.1, 0.2, 1000);
+  train() {
     buzz(40);
+    const whistle = play('train-whistle', { vol: 0.36, rate: 1.08 });
+    const wheels = play('train-wheels', { vol: 0.27, loop: true });
+    if (!whistle && !wheels) return;
+    rollingTrains++;
+    syncMusic();
+
+    return () => {
+      const now = ctx.currentTime;
+      for (const effect of [whistle, wheels]) {
+        if (!effect) continue;
+        effect.gain.setTargetAtTime(0, now, 0.025);
+        effect.src.stop(now + 0.12);
+      }
+      rollingTrains--;
+      syncMusic();
+    };
   },
-  win() {
-    play('win');
-  },
-  levelUp() {
-    play('levelup');
+  win(completedTown = false) {
+    if (!play('stage-clear', { vol: 0.38 })) play(completedTown ? 'levelup' : 'win');
   },
   wheelOpen() {
     play('wheel-open');

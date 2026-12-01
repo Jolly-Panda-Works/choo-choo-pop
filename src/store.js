@@ -19,6 +19,7 @@ import { levelCount } from './game/levels.js';
 
 const KEY = IS_WEB_DEMO ? 'choochoopop.demo.v1' : 'choochoopop.save.v3';
 const OLD_KEY = 'choochoopop.save.v2';
+const LOCAL_TEST = import.meta.env.DEV && typeof location !== 'undefined' && location.pathname.endsWith('/test.html');
 
 const pickAdTarget = () => AD_EVERY[Math.floor(Math.random() * AD_EVERY.length)];
 
@@ -56,6 +57,7 @@ const defaults = () => ({
 });
 
 function load() {
+  if (LOCAL_TEST) return defaults();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
@@ -78,6 +80,7 @@ let state = load();
 const listeners = new Set();
 
 function persist() {
+  if (LOCAL_TEST) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch (e) {

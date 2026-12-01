@@ -201,7 +201,6 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
     if (playing && result.solved) {
       setStars(timed ? timedStars(timer.stop(), targets) : 3);
       setPhase('run');
-      sfx.whistle();
     }
   }, [result.solved, playing, targets]);
 
@@ -220,8 +219,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
     if (completed.current) return;
     completed.current = true;
     setPhase('won');
-    if (stageDone) sfx.levelUp();
-    else sfx.win();
+    sfx.win(stageDone);
     const res = completeLevel(levelNo, stars, level.difficulty);
     report('level_completed', { stars, is_first_completion: res.first });
     const count = demo ? 10 : levelCount;

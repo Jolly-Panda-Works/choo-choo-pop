@@ -19,6 +19,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:promo": "vite --host 127.0.0.1 --port 4175 --strictPort",
+    "dev:test": "npm run dev:promo -- --open /test.html",
     "build": "vite build",
     "build:demo": "vite build --mode demo",
     "preview": "vite preview",

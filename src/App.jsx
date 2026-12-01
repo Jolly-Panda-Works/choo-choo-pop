@@ -36,13 +36,16 @@ const SCENE_DECOR = new Set(['home', 'stage']);
 const POPUP_CLOSE_MS = 200; // the popleave animation in styles.css
 const COIN_LINK = new Set(['shop', 'missions', 'settings', 'custom']);
 
-export default function App() {
+export default function App({ initialLevel } = {}) {
   const save = useSave();
   const t = useT();
   const adReward = useSyncExternalStore(subscribeAdReward, getAdReward);
-  const [booting, setBooting] = useState(true);
+  const testLevel = import.meta.env.DEV && initialLevel;
+  const [booting, setBooting] = useState(!testLevel);
   // first launch: the story, then straight into level 1
-  const [screen, setScreen] = useState(() => (save.storySeen ? { name: 'home' } : { name: 'story' }));
+  const [screen, setScreen] = useState(() => testLevel
+    ? { name: 'game', level: testLevel }
+    : { name: save.storySeen ? 'home' : 'story' });
   const screenRef = useRef(screen);
   screenRef.current = screen;
   const gameBack = useRef(null);

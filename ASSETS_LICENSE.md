@@ -21,6 +21,8 @@ If you fork this project to release your own game, replace these assets and the 
 
 Fonts and other third-party files stay under their own licenses. The Vazirmatn font and all npm packages are installed from npm; see each package for its license.
 
+`rail-place.wav`, `train-whistle.wav`, `train-wheels.wav` and `stage-clear.wav` were generated for this game with ElevenLabs SFX v3.
+
 ## Questions
 
 For permission or questions, write to contact@useffarahmand.com.

@@ -3,17 +3,17 @@ import { MAP_ART } from '../board/sprites.js';
 // Scene transition between two screens: clouds sweep in from both sides and meet in the middle of the screen
 // (phase 'in'), the screen underneath is switched while it is fully covered, then the clouds part again (phase 'out').
 // Art: art/map/ui/cloud-1.webp + cloud-2.webp (the same clouds as the stage map).
-export const CLOSE_MS = 800; // clouds travelling to the middle (last cloud delay + travel time)
-export const OPEN_MS = 760; // clouds parting again
+export const CLOSE_MS = 440; // clouds travelling to the middle (last cloud delay + travel time)
+export const OPEN_MS = 415; // clouds parting again
 
 // one row of two clouds every 11% of the height, alternating the cloud picture; side = the edge they come from
 const ROWS = [-6, 5, 16, 27, 38, 49, 60, 71, 82, 93];
 const CLOUDS = ROWS.flatMap((top, i) => {
   const big = 100 + ((i * 7) % 5) * 6; // width, % of the screen width
-  const d = (i % 5) * 38; // stagger (ms): the clouds do not arrive in one line
+  const d = (i % 5) * 14; // stagger (ms): the clouds do not arrive in one line
   return [
     { img: 'cloud-' + ((i % 2) + 1), side: -1, top, w: big, x: 30 + ((i * 11) % 9), d },
-    { img: 'cloud-' + (((i + 1) % 2) + 1), side: 1, top: top + 3, w: big - 6, x: 70 - ((i * 7) % 9), d: d + 60 },
+    { img: 'cloud-' + (((i + 1) % 2) + 1), side: 1, top: top + 3, w: big - 6, x: 70 - ((i * 7) % 9), d: d + 30 },
   ];
 });
 
