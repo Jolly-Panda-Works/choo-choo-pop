@@ -1,5 +1,5 @@
 {
-  "version": "1.9.0",
-  "fa": "در این نسخه، آمار استفاده از راهنماها و ابزارها و روند حل مراحل را بررسی می‌کنیم تا بفهمیم کدام پازل‌ها بیش از حد دشوارند و کجا به راهنمای بهتری نیاز دارید.",
-  "en": "We’re measuring puzzle progress and how players use hints and tools to find out which puzzles are too difficult and where clearer guidance would help."
+  "version": "1.11.1",
+  "fa": "با زدن «شروع بازی»، مستقیم به آخرین مرحلهٔ بازشده می‌روید و می‌توانید پازل نیمه‌کاره را ادامه دهید.\nزمین و پس‌زمینهٔ بخش‌های بازی رنگ‌های متنوع‌تری دارند و جای دکمهٔ خروج و نشانگر سکه در صفحهٔ بازی هماهنگ شده است.",
+  "en": "Tap Play to jump straight to the latest unlocked level and resume an unfinished puzzle.\nExplore new colors across puzzle boards and backgrounds, and find the back button and coin counter in their familiar positions."
 }
