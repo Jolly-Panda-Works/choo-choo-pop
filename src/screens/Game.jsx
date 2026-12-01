@@ -40,6 +40,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
       ms: draft?.analytics?.ms ?? draft?.elapsedMs ?? 0, since: null,
     };
   });
+  const [shortIntro] = useState(() => attempt.number > 1 || !!restored.current || !!save.stars[levelNo]);
   const activeMs = () => attempt.ms + (attempt.since === null ? 0 : performance.now() - attempt.since);
   const snapshot = () => ({ ...attempt, ms: activeMs(), since: null });
   const report = (name, extra) => track(name, {
@@ -380,7 +381,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
       <header className="topbar">
         <BackButton onClick={goBack} label={t('back')} />
         <div className="title-block">
-          <h2>
+          <h2 className={shortIntro ? undefined : 'station-sign-enter'}>
             {t('station')} {t.n(inStage)}
           </h2>
         </div>
@@ -406,6 +407,9 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
           reserveBottom={tutorial ? 104 : 0}
           onPath={onPath}
           onRunDone={onRunDone}
+          stationMotion
+          introAttempt={pauseReason ? null : attempt.number}
+          shortIntro={shortIntro || attempt.number > 1}
         />
         {coach && (
           <div className="bubble panda-bubble" key={coach.text}>
@@ -464,7 +468,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
             <>
               <div className="win-rating">
                 <span className="station-burst" aria-hidden="true" />
-                <Stars n={stars} size={58} className="big win-stars" pop />
+                <Stars n={stars} size={58} className="big win-stars" pop earnedOnly />
               </div>
               {timed && <p className="small">{t('solveTime')}: <b dir="ltr">{t.n(formatTime(timer.elapsedMs))}</b></p>}
               <p className="reward-line big">

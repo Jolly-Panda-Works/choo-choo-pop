@@ -27,6 +27,10 @@ const RUN_SPEED = 8; // cells per second
 const RAIL_SNAP_MS = 230;
 const CLUE_PULSE_MS = 330;
 const PUFF_MS = 610;
+const PARKED = 0.44;
+const INTRO_STAGGER_MS = 85;
+const RUN_RAMP = 0.24;
+const RUN_SECONDS = 1.33;
 
 // number badges: the glossy map-stage buttons (yellow = still counting, green = done, pink = too many)
 const CLUE = {
@@ -81,6 +85,37 @@ function drawMotion(g, sheet, row, progress, x, y, size) {
   if (!sheet || progress < 0 || progress >= 1) return;
   const frame = Math.floor(progress * 12);
   g.drawImage(sheet, frame * 72, row * 72, 72, 72, x - size / 2, y - size / 2, size, size);
+}
+
+function drawArrivalLight(g, route, lay, elapsed, duration) {
+  const progress = elapsed / duration;
+  const opacity = Math.min(1, progress * 8, (1 - progress) * 5);
+  if (opacity <= 0) return;
+
+  const { S, ox, oy } = lay;
+  const length = route.gateOut - route.gateIn;
+  const lead = route.gateIn + length * 1.24 * progress;
+  const from = Math.max(route.gateIn, lead - length * 0.24);
+  const to = Math.min(route.gateOut, lead);
+  const start = sampleRoute(route, from);
+  g.save();
+  g.beginPath();
+  g.moveTo(ox + start.x * S, oy + start.z * S);
+  for (let d = from + 0.12; d < to; d += 0.12) {
+    const point = sampleRoute(route, d);
+    g.lineTo(ox + point.x * S, oy + point.z * S);
+  }
+  const tip = sampleRoute(route, to);
+  g.lineTo(ox + tip.x * S, oy + tip.z * S);
+  g.globalAlpha = opacity * 0.72;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = '#fff2a8';
+  g.lineWidth = S * 0.075;
+  g.shadowColor = '#ffd368';
+  g.shadowBlur = S * 0.18;
+  g.stroke();
+  g.restore();
 }
 
 function drawFinger(g, x, y, scale, pressed) {
@@ -366,16 +401,53 @@ function draw(R, now) {
     }
   }
 
+  const drawCar = (img, t, x, y, angle, sway = 0) => {
+    const k = (CAR_LEN * S) / t.w;
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle + sway);
+    g.scale(1 + sway * 0.65, 1 - sway * 0.65);
+    g.shadowColor = 'rgba(30,20,10,0.3)';
+    g.shadowBlur = S * 0.1;
+    g.shadowOffsetY = S * 0.04;
+    g.drawImage(img, -(t.x + t.w / 2) * k, -(t.y + t.h / 2) * k, img.width * k, img.height * k);
+    g.restore();
+  };
+
+  if (R.stationMotion && R.phase === 'play') {
+    const { engine } = getTrainSet(R.skin);
+    const intro = R.intro;
+    if (intro) intro.start ??= now;
+    for (let li = 0; li < level.lanes.length; li++) {
+      const { cx, cy, vx, vy } = gates[li * 2];
+      const elapsed = intro ? now - intro.start - li * INTRO_STAGGER_MS : Infinity;
+      const motion = !R.reduceMotion && intro && !intro.short;
+      const settle = Math.min(1, Math.max(0, elapsed / 350));
+      const offset = PARKED - (motion ? 0.22 * (1 - settle) ** 3 : 0);
+      const x = cx - vx * S * offset;
+      const y = cy - vy * S * offset;
+      drawCar(engine, sp.engineTrim, x, y, Math.atan2(-vy, -vx));
+      const puffAt = motion ? 145 : 0;
+      if (intro && !intro.puffed[li] && elapsed >= puffAt) {
+        intro.puffed[li] = true;
+        if (!R.reduceMotion) R.puffs.push({ x: (x - ox) / S - vx * 0.2, y: (y - oy) / S - vy * 0.2, born: now, size: 0.74 });
+        if (li === 0) sfx.ready();
+      }
+    }
+    if (intro && now - intro.start >= 350 + (level.lanes.length - 1) * INTRO_STAGGER_MS) R.intro = null;
+  }
+
   // --- trains: clip each car as it crosses a gate, since a route can curve behind an interior gate
   if (R.phase === 'run' && R.routes && !R.done) {
     const set = getTrainSet(R.skin);
     const seconds = Math.max(0, (now - R.runStart) / 1000);
     let allGone = true;
+    if (R.stationMotion && !R.reduceMotion) {
+      R.routes.forEach((rt) => drawArrivalLight(g, rt, lay, seconds, rt.runSeconds));
+    }
     R.routes.forEach((rt, li) => {
-      const start = rt.gateIn - 0.45;
-      const end = rt.gateOut + 3 * CAR_GAP + CAR_LEN * 0.5;
-      const distance = end - start;
-      const traveled = R.runLinear ? seconds * RUN_SPEED : trainTravel(seconds, distance, RUN_SPEED);
+      const { start, distance, speed } = rt;
+      const traveled = R.runLinear ? seconds * speed : trainTravel(seconds, distance, speed, R.stationMotion ? RUN_RAMP : undefined);
       if (traveled >= distance) return;
       const d = start + traveled;
       allGone = false;
@@ -395,18 +467,11 @@ function draw(R, now) {
         const s = sampleRoute(rt, dd);
         const img = i === 0 ? set.engine : set.wagons[i - 1];
         const t = i === 0 ? sp.engineTrim : sp.wagonTrim;
-        const k = (CAR_LEN * S) / t.w;
         g.save();
         if (dd < rt.gateIn + CAR_LEN) clipInside(gates[li * 2]);
         if (dd > rt.gateOut - CAR_LEN) clipInside(gates[li * 2 + 1]);
-        g.translate(px(s.x), py(s.z));
         const sway = R.reduceMotion ? 0 : Math.sin(seconds * 22 - i * 0.9) * (i === 0 ? 0.022 : 0.036);
-        g.rotate(s.ang + sway);
-        g.scale(1 + sway * 0.65, 1 - sway * 0.65);
-        g.shadowColor = 'rgba(30,20,10,0.3)';
-        g.shadowBlur = S * 0.1;
-        g.shadowOffsetY = S * 0.04;
-        g.drawImage(img, -(t.x + t.w / 2) * k, -(t.y + t.h / 2) * k, img.width * k, img.height * k);
+        drawCar(img, t, px(s.x), py(s.z), s.ang, sway);
         g.restore();
       }
     });
@@ -457,7 +522,7 @@ function draw(R, now) {
   }
 }
 
-export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peekTrail = null, notes = {}, noteMode = false, onNote, evalResult, phase, coach, skin, railSkin, reserveBottom = 0, onPath, onRunDone, interactive = true }) {
+export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peekTrail = null, notes = {}, noteMode = false, onNote, evalResult, phase, coach, skin, railSkin, reserveBottom = 0, onPath, onRunDone, interactive = true, stationMotion = false, introAttempt = null, shortIntro = false }) {
   const wrapRef = useRef(null);
   const cvRef = useRef(null);
   const R = useRef({
@@ -504,10 +569,25 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     r.skin = skin;
     r.railSkin = railSkin;
     r.onRunDone = () => cbRef.current.onRunDone?.();
+    r.stationMotion = stationMotion;
+    if (phase === 'play' && introAttempt !== null && r.introAttempt !== introAttempt) {
+      r.introAttempt = introAttempt;
+      r.intro = { short: shortIntro, puffed: [] };
+    }
     if (phase === 'run' && r.phase !== 'run') {
       r.routes = paths.map((pp, li) => buildRoute(level, level.lanes[li], pathConnections(level, pp, li), pp, GATE_OUT));
+      for (const route of r.routes) {
+        route.start = route.gateIn + (stationMotion ? PARKED : -0.45);
+        route.distance = route.gateOut + 3 * CAR_GAP + CAR_LEN * 0.5 - route.start;
+      }
+      const longest = Math.max(...r.routes.map(({ distance }) => distance));
+      for (const route of r.routes) {
+        route.runSeconds = RUN_SECONDS * (0.78 + 0.22 * route.distance / longest);
+        route.speed = stationMotion ? route.distance / (route.runSeconds - RUN_RAMP) : RUN_SPEED;
+      }
       r.runStart = performance.now();
       r.runLinear = r.reduceMotion;
+      r.intro = null;
       r.done = false;
       r.puffs = [];
       r.lastPuff = [];
@@ -519,7 +599,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     }
     r.phase = phase;
     r.dirty = true;
-  }, [level, paths, evalResult, phase, coach, skin, railSkin, reserveBottom, peekUntil, peekTrail, notes]);
+  }, [level, paths, evalResult, phase, coach, skin, railSkin, reserveBottom, peekUntil, peekTrail, notes, stationMotion, introAttempt, shortIntro]);
 
   useEffect(() => {
     if (phase !== 'run') return;
@@ -573,7 +653,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
         r.dirty = true;
       }
       const animating =
-        r.coach || r.peekRoute || (r.phase === 'run' && !r.done) || r.puffs.length > 0 || (!r.reduceMotion &&
+        r.coach || r.peekRoute || r.intro || (r.phase === 'run' && !r.done) || r.puffs.length > 0 || (!r.reduceMotion &&
           ([...r.appear.values()].some((t0) => t - t0 < RAIL_SNAP_MS) ||
             r.cluePulses.rows.some((t0) => t - t0 < CLUE_PULSE_MS) ||
             r.cluePulses.cols.some((t0) => t - t0 < CLUE_PULSE_MS)));

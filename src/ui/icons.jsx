@@ -52,12 +52,12 @@ export function Bulb({ size = 26 }) {
 }
 
 /**
- * Three glossy map-stage stars. `pop` plays the Unity "win popup" star animation (one after the other).
+ * Glossy map-stage stars. `pop` reveals the earned stars one at a time.
  */
-export function Stars({ n, size = 16, className = '', pop = false }) {
+export function Stars({ n, size = 16, className = '', pop = false, earnedOnly = false }) {
   return (
     <span className={'stars ' + className}>
-      {[1, 2, 3].map((i) => {
+      {(earnedOnly ? [1, 2, 3].slice(0, n) : [1, 2, 3]).map((i) => {
         const on = i <= n;
         return (
           <img
@@ -68,7 +68,7 @@ export function Stars({ n, size = 16, className = '', pop = false }) {
             alt=""
             draggable="false"
             className={pop && on ? 'earned-star' : ''}
-            style={pop && on ? { animationDelay: `${180 + i * 125}ms` } : undefined}
+            style={pop && on ? { animationDelay: `${earnedOnly ? 105 + (i - 1) * 115 : 180 + i * 125}ms` } : undefined}
           />
         );
       })}

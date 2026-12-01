@@ -33,7 +33,7 @@ export async function loadSounds() {
   return soundsPending;
 }
 
-function play(name, { vol = 0.7, rate = 1, loop = false } = {}) {
+function play(name, { vol = 0.7, rate = 1, loop = false, duration } = {}) {
   if (!getState().sound || !buffers[name]) return;
   const c = ac();
   const src = c.createBufferSource();
@@ -43,7 +43,12 @@ function play(name, { vol = 0.7, rate = 1, loop = false } = {}) {
   src.loop = loop;
   g.gain.value = vol;
   src.connect(g).connect(c.destination);
-  src.start();
+  const now = c.currentTime;
+  src.start(now);
+  if (duration) {
+    g.gain.setTargetAtTime(0, now + duration * 0.6, duration * 0.1);
+    src.stop(now + duration);
+  }
   return { src, gain: g.gain };
 }
 
@@ -108,6 +113,9 @@ export const sfx = {
   error() {
     play('error');
     buzz(30);
+  },
+  ready() {
+    play('train-wheels', { vol: 0.19, rate: 1.28, duration: 0.18 });
   },
   train() {
     buzz(40);
