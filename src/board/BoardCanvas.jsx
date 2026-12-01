@@ -370,7 +370,7 @@ function draw(R, now) {
     }
   }
 
-  // --- trains: one per lane, each exists only between its own two gates
+  // --- trains: clip each car as it crosses a gate, since a route can curve behind an interior gate
   if (R.phase === 'run' && R.routes && !R.done) {
     const set = getTrainSet(R.skin);
     let allGone = true;
@@ -383,17 +383,16 @@ function draw(R, now) {
         R.lastPuff = now;
         R.puffs.push({ x: head.x + Math.cos(head.ang) * 0.2, y: head.z + Math.sin(head.ang) * 0.2, born: now, vx: (Math.random() - 0.5) * 0.5, vy: -0.35 - Math.random() * 0.3 });
       }
-      g.save();
-      clipInside(gates[li * 2]);
-      clipInside(gates[li * 2 + 1]);
       for (let i = 3; i >= 0; i--) {
         const dd = d - i * CAR_GAP;
-        if (dd < 0 || dd > rt.total - 0.05) continue;
+        if (dd < rt.gateIn - CAR_LEN * 0.5 || dd > rt.gateOut + CAR_LEN * 0.5) continue;
         const s = sampleRoute(rt, dd);
         const img = i === 0 ? set.engine : set.wagons[i - 1];
         const t = i === 0 ? sp.engineTrim : sp.wagonTrim;
         const k = (CAR_LEN * S) / t.w;
         g.save();
+        if (dd < rt.gateIn + CAR_LEN) clipInside(gates[li * 2]);
+        if (dd > rt.gateOut - CAR_LEN) clipInside(gates[li * 2 + 1]);
         g.translate(px(s.x), py(s.z));
         g.rotate(s.ang);
         g.shadowColor = 'rgba(30,20,10,0.3)';
@@ -402,7 +401,6 @@ function draw(R, now) {
         g.drawImage(img, -(t.x + t.w / 2) * k, -(t.y + t.h / 2) * k, img.width * k, img.height * k);
         g.restore();
       }
-      g.restore();
     });
     if (allGone) {
       R.done = true;
