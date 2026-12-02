@@ -6,6 +6,7 @@ import { loadSprites, loadLook, holdSprites, UI_ART } from '../board/sprites.js'
 import Panda from '../ui/Panda.jsx';
 import { ua } from '../anim/ua.js';
 import Modal from '../ui/Modal.jsx';
+import LeaveStationPopup from '../ui/LeaveStationPopup.jsx';
 import SolveTimer from '../ui/SolveTimer.jsx';
 import { ResultStars, Coin, Bulb, BackButton, Icon, HomeIcon, MapIcon, PowerIcon } from '../ui/icons.jsx';
 import { useSave, completeLevel, spendHint, addHints, tickAdCounter, resetAdCounter, spendPowerup, trackMission, saveDraft, clearDraft, markTaught, markUiTaught } from '../store.js';
@@ -534,21 +535,10 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
 
       {/* ---- leave the level? ---- */}
       {askLeave && (
-        <Modal pose="sad" title={t('leaveTitle')} onClose={() => setAskLeave(false)}>
-          {(leave) => (
-            <>
-              <p className="goal">{t('leaveText')}</p>
-              <div className="modal-actions col">
-                <button className="btn big green one-line" onClick={() => (sfx.click(), leave(() => setAskLeave(false)))}>
-                  {t('stayHere')}
-                </button>
-                <button className="btn red" onClick={() => (sfx.click(), report('level_exited'), onExit())}>
-                  {t('leaveLevel')}
-                </button>
-              </div>
-            </>
-          )}
-        </Modal>
+        <LeaveStationPopup onStay={() => setAskLeave(false)} onExit={() => {
+          report('level_exited');
+          onExit();
+        }} />
       )}
 
       {/* ---- no power-up left ---- */}

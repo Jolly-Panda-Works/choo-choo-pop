@@ -31,9 +31,7 @@ export default function Modal({ pose, title, children, wide = false, onClose, ti
         className={'modal ' + (variant ? 'modal-' + variant + ' ' : '') + (closing ? ua('popups-default-popup-close') : ua('popups-default-popup-open')) + (pose ? ' has-panda' : '') + (wide ? ' wide' : '')}
         onClick={(e) => e.stopPropagation()}
       >
-        {pose === 'sad'
-          ? <span className="panda-face modal-panda modal-panda-sad" aria-hidden="true" />
-          : pose && <Panda pose={pose} skin={save.pandaSkin} size={150} className="modal-panda" />}
+        {pose && <Panda pose={pose} skin={save.pandaSkin} size={150} className="modal-panda" />}
         {onClose && <button className="modal-x" aria-label="close" onClick={close} />}
         <div className="modal-body">
           {title && <h3 className={titleClass}>{title}</h3>}

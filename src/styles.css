@@ -176,13 +176,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 .gi { display: inline-block; height: 1em; width: auto; vertical-align: -0.12em; filter: drop-shadow(0 0.04em 0.03em rgba(10, 60, 80, 0.35)); }
 .modal-x:active { transform: scale(0.92); }
 .modal-panda { position: absolute !important; bottom: calc(100% + 47px); left: 50%; transform: translateX(-50%); z-index: 1; }
-.modal-panda-sad {
-  width: 124px;
-  height: 124px;
-  background-position: 100% 0;
-  filter: drop-shadow(0 4px 4px rgba(10, 60, 80, 0.28));
-  pointer-events: none;
-}
 .modal h3 { margin: 0 0 10px; font-size: 28px; line-height: 1.25; color: var(--ink); }
 html:lang(fa) .modal .win-title { font-family: 'Vazirmatn Variable', 'Noto Sans Arabic', system-ui, sans-serif; }
 .modal-back:has(> .modal-station-result) { align-items: safe center; }
@@ -566,6 +559,60 @@ button:active:not(:disabled) { scale: 0.92; }
 .pop-in * { box-sizing: border-box; }
 .pop-in button { background: none; padding: 0; }
 .pop-in .pop-x { z-index: 6; border-radius: 50%; background: url('/choo-choo-pop-assets/art/v5/btn-close.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 2px 2px rgba(10, 70, 90, 0.35)); }
+.leave-station { max-width: 390px; }
+.leave-station-art { position: absolute; inset: 0; width: 100%; height: auto; }
+.leave-station h3 {
+  position: absolute;
+  inset: 41% 20% 50.5%;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  text-align: center;
+  color: #fff;
+  font-size: calc(var(--k) * 59);
+  line-height: 1.22;
+  text-wrap: balance;
+  text-shadow: 0 calc(var(--k) * 4) 0 #0c5fb8;
+}
+.leave-station-body {
+  position: absolute;
+  inset: 55% 14% 12%;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: calc(var(--k) * 22);
+  text-align: center;
+}
+.leave-station-body p {
+  align-self: center;
+  margin: 0;
+  color: #1c5274;
+  font-size: calc(var(--k) * 49);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.leave-station-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: calc(var(--k) * 38);
+}
+.leave-station-actions button {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  filter: drop-shadow(0 calc(var(--k) * 7) calc(var(--k) * 6) #0d436449);
+}
+.leave-station-actions button > * { grid-area: 1 / 1; }
+.leave-station-actions img { width: 100%; height: auto; }
+.leave-station-actions span {
+  z-index: 1;
+  font-size: calc(var(--k) * 49);
+  line-height: 1.2;
+  padding-inline: calc(var(--k) * 19);
+  text-shadow: 0 calc(var(--k) * 4) 0 var(--button-shadow);
+}
+.leave-station-actions .leave-stay { --button-shadow: #247e13; }
+.leave-station-actions .leave-exit { --button-shadow: #a71a2a; }
 .pop-title { display: flex; align-items: center; justify-content: center; color: #fff; text-shadow: 0 calc(var(--k) * 5) 0 var(--title-shadow), 0 0 calc(var(--k) * 14) var(--title-shadow); white-space: nowrap; z-index: 3; line-height: 1; }
 .pop-list { position: absolute; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .pop-list::-webkit-scrollbar { display: none; }
@@ -774,7 +821,7 @@ button:active:not(:disabled) { scale: 0.92; }
 .app .game .back-btn { left: calc(12px - env(safe-area-inset-left)); }
 .app :is(.map, .levels) .coin-chip { top: 19px; }
 .app .chip.over-coins { z-index: 6; }
-.app.on-game:has(.game .modal-back) > .coin-chip:not(.over-coins) { z-index: 0; pointer-events: none; }
+.app.on-game:has(.game :is(.modal-back, .pop-back)) > .coin-chip:not(.over-coins) { z-index: 0; pointer-events: none; }
 /* the title sits in the gap between the two */
 .on-game .topbar, .levels .topbar { padding: 0 104px 0 52px; }
 
