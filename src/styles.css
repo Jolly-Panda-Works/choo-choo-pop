@@ -176,6 +176,13 @@ button:disabled { opacity: 0.5; cursor: default; }
 .gi { display: inline-block; height: 1em; width: auto; vertical-align: -0.12em; filter: drop-shadow(0 0.04em 0.03em rgba(10, 60, 80, 0.35)); }
 .modal-x:active { transform: scale(0.92); }
 .modal-panda { position: absolute !important; bottom: calc(100% + 47px); left: 50%; transform: translateX(-50%); z-index: 1; }
+.modal-panda-sad {
+  width: 124px;
+  height: 124px;
+  background-position: 100% 0;
+  filter: drop-shadow(0 4px 4px rgba(10, 60, 80, 0.28));
+  pointer-events: none;
+}
 .modal h3 { margin: 0 0 10px; font-size: 28px; line-height: 1.25; color: var(--ink); }
 html:lang(fa) .modal .win-title { font-family: 'Vazirmatn Variable', 'Noto Sans Arabic', system-ui, sans-serif; }
 .modal-back:has(> .modal-station-result) { align-items: safe center; }
@@ -885,11 +892,14 @@ button:active:not(:disabled) { scale: 0.92; }
   gap: 2px;
   transition: inset-inline-start 100ms linear;
 }
+.panda-face {
+  background-image: url('/choo-choo-pop-assets/art/ui/timer-panda-faces.png');
+  background-repeat: no-repeat;
+  background-size: 300% 200%;
+}
 .timer-panda-face {
   width: 45px;
   height: 45px;
-  background: url('/choo-choo-pop-assets/art/ui/timer-panda-faces.png') no-repeat;
-  background-size: 300% 200%;
   filter: drop-shadow(0 2px 1px #183d4f77);
   animation: timer-face-react 210ms ease-out both;
 }

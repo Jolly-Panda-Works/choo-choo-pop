@@ -534,7 +534,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
 
       {/* ---- leave the level? ---- */}
       {askLeave && (
-        <Modal pose="lever" title={t('leaveTitle')} onClose={() => setAskLeave(false)}>
+        <Modal pose="sad" title={t('leaveTitle')} onClose={() => setAskLeave(false)}>
           {(leave) => (
             <>
               <p className="goal">{t('leaveText')}</p>

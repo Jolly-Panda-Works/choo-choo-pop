@@ -52,7 +52,7 @@ export default function SolveTimer({ elapsedMs, freezeRemainingMs, targets, star
           <span key={threshold} className={'timer-stop' + (elapsedMs > threshold ? ' passed' : '')} style={{ insetInlineStart: position(timerFill(threshold, targets)) }} />
         ))}
         <span className="timer-marker" style={{ insetInlineStart: position(remaining) }}>
-          <span key={face} className="timer-panda-face" data-face={face} style={{
+          <span key={face} className="panda-face timer-panda-face" data-face={face} style={{
             backgroundPosition: `${face % 3 * 50}% ${face < 3 ? 0 : 100}%`,
           }} />
           <span className="timer-stars">
