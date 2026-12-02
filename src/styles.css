@@ -863,45 +863,44 @@ button:active:not(:disabled) { scale: 0.92; }
 .ctl[aria-pressed="true"] { filter: drop-shadow(0 0 5px #238dd1); color: #11679c; }
 
 .solve-timer {
-  --timer-rail: #e2edf0;
-  --timer-sleepers: #c18b59;
+  --timer-rail: #edfaff;
+  --timer-sleepers: #95bbd2;
+  --timer-axis: 29px;
+  --timer-frame-height: 38px;
+  --timer-face-size: 45px;
   flex-shrink: 0;
   position: relative;
   width: min(290px, calc(100% - 54px));
-  height: 66px;
+  height: 72px;
   margin: 3px auto 4px;
 }
 .solve-timer::before {
   content: '';
   position: absolute;
-  inset: 25px -23px 0;
-  border: 2px solid #8a4c26;
-  border-radius: 12px;
-  background:
-    radial-gradient(ellipse at 30% 0, #f8b66135, transparent 70%),
-    linear-gradient(#ac6a35 0 9%, #824721 14% 40%, #633720 70% 91%, #4f2b1d 100%);
-  box-shadow: inset 0 1px #ffcf82, inset 0 -2px #4b2618, 0 2px 2px #38281955;
+  inset: calc(var(--timer-axis) - var(--timer-frame-height) / 2) -23px auto;
+  height: var(--timer-frame-height);
+  background: url('/choo-choo-pop-assets/art/v5/frame-solve-timer.png') center / 100% auto no-repeat;
+  filter: drop-shadow(0 2px 2px #133e6466);
+  transition: filter 180ms ease;
 }
 .solve-timer.frozen::before {
-  border-color: #367396;
-  background: linear-gradient(#8ed7e9 0 9%, #3a738d 14% 40%, #274a62 70% 91%, #1c3c51 100%);
-  box-shadow: inset 0 1px #d2f6ff, inset 0 -2px #18354a, 0 2px 2px #163c5966;
+  filter: hue-rotate(-12deg) saturate(0.65) brightness(1.4) drop-shadow(0 1px 3px #8ee3ff99);
 }
 .timer-rails {
   position: absolute;
-  inset: 34px -12px auto;
+  inset: calc(var(--timer-axis) - 6px) -12px auto;
   height: 12px;
   border-radius: 4px;
   background:
     linear-gradient(var(--timer-rail), var(--timer-rail)) center 2px / 100% 2px no-repeat,
     linear-gradient(var(--timer-rail), var(--timer-rail)) center 8px / 100% 2px no-repeat,
     repeating-linear-gradient(90deg, var(--timer-sleepers) 0 4px, transparent 4px 10px);
-  filter: drop-shadow(0 1px 0 #25474780);
+  filter: drop-shadow(0 1px 0 #102d618c);
   transition: opacity 180ms ease;
 }
 .timer-ice-track {
   position: absolute;
-  inset: 28px -15px auto;
+  inset: calc(var(--timer-axis) - 12px) -15px auto;
   width: calc(100% + 30px);
   height: 24px;
   pointer-events: none;
@@ -912,31 +911,32 @@ button:active:not(:disabled) { scale: 0.92; }
 .timer-marker, .timer-stop { position: absolute; transform: translateX(-50%); }
 [dir="rtl"] .timer-marker, [dir="rtl"] .timer-stop { transform: translateX(50%); }
 .timer-stop {
-  --stop-bolt: #fff2c6;
-  --stop-metal-top: #e5a56a;
-  --stop-metal-bottom: #a35329;
-  top: 31px;
-  width: 10px;
-  height: 18px;
-  border: 1px solid #573223;
-  border-radius: 3px;
+  --stop-edge: #104c9e;
+  --stop-rim: #61ddff;
+  --stop-core: #ffd67b;
+  --stop-shade: #dd9432;
+  top: calc(var(--timer-axis) - 8px);
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--stop-edge);
+  border-radius: 50%;
   background:
-    radial-gradient(circle, var(--stop-bolt) 1px, transparent 1.5px) center 2px / 4px 4px no-repeat,
-    radial-gradient(circle, var(--stop-bolt) 1px, transparent 1.5px) center bottom 2px / 4px 4px no-repeat,
-    linear-gradient(var(--stop-metal-top), var(--stop-metal-bottom));
-  box-shadow: inset 0 1px #ffe4ab80, 0 1px 1px #26130880;
+    radial-gradient(circle at 37% 30%, #fff9 0 11%, transparent 25%),
+    radial-gradient(circle, var(--stop-core) 25%, var(--stop-shade) 48%, var(--stop-edge) 51%, var(--stop-rim) 62%, #1874cc 76%);
+  box-shadow: 0 1px 2px #092f5880;
 }
 .timer-stop.passed {
-  --stop-bolt: #b19d8b;
-  --stop-metal-top: #8f796e;
-  --stop-metal-bottom: #5b4b42;
+  --stop-edge: #24547b;
+  --stop-rim: #6ca9cb;
+  --stop-core: #a8c4d6;
+  --stop-shade: #6288a5;
 }
 .timer-marker {
-  top: 0;
+  top: calc(var(--timer-axis) - var(--timer-face-size) / 2);
   width: 54px;
   display: grid;
   justify-items: center;
-  gap: 2px;
+  gap: 5px;
   transition: inset-inline-start 100ms linear;
 }
 .panda-face {
@@ -945,8 +945,8 @@ button:active:not(:disabled) { scale: 0.92; }
   background-size: 300% 200%;
 }
 .timer-panda-face {
-  width: 45px;
-  height: 45px;
+  width: var(--timer-face-size);
+  height: var(--timer-face-size);
   filter: drop-shadow(0 2px 1px #183d4f77);
   animation: timer-face-react 210ms ease-out both;
 }
@@ -957,7 +957,7 @@ button:active:not(:disabled) { scale: 0.92; }
 .timer-stars { display: flex; gap: 2px; }
 .timer-star { position: relative; display: block; width: 14px; height: 14px; }
 .timer-star img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.timer-star img:first-child { filter: brightness(0.65) saturate(0.35); }
+.timer-star img:first-child { filter: brightness(0.74) saturate(0.35) drop-shadow(0 1px 1px #173a68aa); }
 .timer-star-light {
   filter: drop-shadow(0 1px 1px #8f521a);
 }
@@ -965,18 +965,18 @@ button:active:not(:disabled) { scale: 0.92; }
 .solve-timer.frozen .timer-rails { opacity: 0; }
 .solve-timer.frozen .timer-ice-track { opacity: 1; }
 .solve-timer.frozen .timer-stop {
-  --stop-bolt: #effcff;
-  --stop-metal-top: #92d8ee;
-  --stop-metal-bottom: #3c88b1;
-  border-color: #275875;
+  --stop-edge: #286d9b;
+  --stop-rim: #b6f1ff;
+  --stop-core: #e5fcff;
+  --stop-shade: #82c5e1;
 }
 .solve-timer.frozen .timer-stop.passed {
-  --stop-bolt: #b2ceda;
-  --stop-metal-top: #6b95a9;
-  --stop-metal-bottom: #45677e;
+  --stop-rim: #82b8d2;
+  --stop-core: #adccdf;
+  --stop-shade: #648eac;
 }
 @media (prefers-reduced-motion: reduce) {
-  .timer-marker, .timer-rails, .timer-ice-track { transition: none; }
+  .timer-marker, .timer-rails, .timer-ice-track, .solve-timer::before { transition: none; }
   .timer-panda-face { animation: none; }
 }
 
