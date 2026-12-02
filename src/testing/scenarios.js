@@ -12,6 +12,7 @@ const firstLevel = (matches) => {
 export const testScenarios = [
   { id: 'all', level: firstLevel((level) => level.lanes.length === 2 && level.fixed.length && level.walls.length), title: 'همهٔ امکانات در یک مرحله', description: 'هر دو سوپرپاور، تایمر، یادداشت، دیوار، ریل ثابت و دو قطار' },
   { id: 'quick-win', level: 87, title: 'تست سریع حرکت و برد', description: 'یک ریل مانده. «راهنما» را بزن تا دو قطار، صدا و جشن برد را ببینی.', nearWin: true },
+  { id: 'between-level-ad', level: 87, title: 'تبلیغ بین مراحل', description: '«راهنما» را بزن و بعد از برد، «ایستگاه بعد» را انتخاب کن تا تبلیغ آزمایشی باز شود.', nearWin: true, adDueAfterWin: true },
   { id: 'two-star-win', level: 87, title: 'برد با دو ستاره', description: '«راهنما» را بزن تا دو ستاره روشن و جای ستارهٔ سوم خاموش بماند.', nearWin: true, pastThreeStarTime: true },
   { id: 'tutorial', level: 1, title: 'آموزش ابتدایی', description: 'ریل‌گذاری، برگشت، ازنو و شروع دوباره' },
   { id: 'star', level: firstLevel((level) => level.given.length > 0), title: 'خانهٔ ستاره‌دار', description: 'مسیر باید از خانهٔ ستاره‌دار بگذرد.' },
@@ -26,7 +27,7 @@ export const testScenarios = [
   { id: 'three-trains', level: firstLevel((level) => level.lanes.length === 3), title: 'اولین مرحلهٔ سه‌قطاری', description: 'برای هر سه قطار مسیر جدا پیدا کن.' },
 ];
 
-export function testProgress({ level, nearWin, nearStar, pastThreeStarTime }) {
+export function testProgress({ level, nearWin, nearStar, pastThreeStarTime, adDueAfterWin }) {
   const puzzle = getLevel(level);
   const introduced = CONTROL_LESSONS.filter((lesson) => lesson.level < level).map((lesson) => lesson.id);
   for (let n = 1; n < level; n++) {
@@ -50,7 +51,8 @@ export function testProgress({ level, nearWin, nearStar, pastThreeStarTime }) {
   }
   return {
     storySeen: true,
-    adsRemoved: true,
+    adsRemoved: !adDueAfterWin,
+    ...(adDueAfterWin ? { adCount: 3, adTarget: 4 } : {}),
     unlocked: level,
     coins: 3000,
     hints: 25,

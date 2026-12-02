@@ -3,7 +3,7 @@
 //   registerAdsProvider({
 //     init(): Promise<void>,
 //     isRewardedReady(): boolean,
-//     showInterstitial(): Promise<void>,        // skippable ad between levels; resolve when it is closed
+//     showInterstitial(): Promise<boolean>,     // resolve true when a displayed ad closes
 //     showRewarded(): Promise<boolean>,         // resolve true only if the player earned the reward
 //   })
 //
@@ -68,19 +68,23 @@ export const ads = {
     const p = active();
     return !!p && !!p.isRewardedReady?.();
   },
-  /** Skippable ad between levels. Always resolves (even if the ad failed). */
+  /** Skippable ad between levels. Returns true if an ad was shown. */
   async interstitial(level_id) {
     const p = active();
-    if (getState().adsRemoved) return;
+    if (getState().adsRemoved) return false;
     const fields = { ad_format: 'interstitial', placement: 'after_level', level_id };
     track('ad_requested', fields);
-    if (!p) return track('ad_result', { ...fields, result: 'unavailable' });
+    if (!p) {
+      track('ad_result', { ...fields, result: 'unavailable' });
+      return false;
+    }
     try {
       const shown = await p.showInterstitial();
-      track('ad_result', { ...fields, result: shown === false ? 'unavailable' : 'closed' });
+      track('ad_result', { ...fields, result: shown ? 'closed' : 'unavailable' });
+      return shown;
     } catch (e) {
       track('ad_result', { ...fields, result: e?.code === 'NO_FILL' ? 'unavailable' : 'failed' });
-      /* a failed ad must never block the game */
+      return false;
     }
   },
   /** Offers a claim only after the ad provider confirms completion. */

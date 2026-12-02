@@ -42,6 +42,28 @@ try {
   claimAdReward(reward);
   assert.deepEqual(events.slice(-3).map(e => e.name), ['ad_requested', 'ad_result', 'reward_claimed']);
 
+  for (const adTarget of [4, 5]) {
+    store.update({ adCount: 0, adTarget });
+    assert.equal(store.tickAdCounter(1), false);
+    for (let i = 1; i < adTarget; i++) assert.equal(store.tickAdCounter(6), false);
+    assert.equal(store.tickAdCounter(6), true);
+
+    registerAdsProvider({ showInterstitial: async () => false });
+    assert.equal(await ads.interstitial(6), false);
+    assert.equal(events.at(-1).result, 'unavailable');
+    assert.equal(store.tickAdCounter(7), true);
+
+    registerAdsProvider({ showInterstitial: async () => true });
+    assert.equal(await ads.interstitial(7), true);
+    assert.equal(events.at(-1).result, 'closed');
+    store.resetAdCounter();
+    assert.equal(store.getState().adCount, 0);
+    assert.ok([4, 5].includes(store.getState().adTarget));
+  }
+  store.update({ adsRemoved: true, adCount: 3, adTarget: 4 });
+  assert.equal(store.tickAdCounter(6), false);
+  assert.equal(await ads.interstitial(6), false);
+
   const productId = 'coins_small';
   const token = 'local-test-token';
   registerBillingProvider({

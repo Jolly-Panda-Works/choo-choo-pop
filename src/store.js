@@ -10,6 +10,7 @@ import {
   DEFAULT_LANG,
   IS_WEB_DEMO,
   IS_IRANIAN_STORE,
+  MOCK_SERVICES,
 } from './config.js';
 import { dayKey, syncMissions, bumpMissions, earnedReward } from './game/missions.js';
 import { track } from './services/analytics.js';
@@ -269,18 +270,19 @@ export function buyHintPack(pack) {
 }
 
 /**
- * Count a finished level towards the next ad. Returns true when an ad is due now
- * (and resets the counter). Never counts the tutorial; never due after "remove ads".
+ * Count a finished level towards the next ad. Leave the counter at the target
+ * until an ad actually shows so a no-fill does not use up the interval.
  */
 export function tickAdCounter(levelNo) {
-  if (state.adsRemoved || levelNo <= TUTORIAL_LEVELS) return false;
-  const n = state.adCount + 1;
-  if (n >= state.adTarget) {
-    update({ adCount: 0, adTarget: pickAdTarget() });
-    return true;
-  }
-  update({ adCount: n });
-  return false;
+  if ((!IS_IRANIAN_STORE && !MOCK_SERVICES) || state.adsRemoved || levelNo <= TUTORIAL_LEVELS) return false;
+  const adTarget = AD_EVERY.includes(state.adTarget) ? state.adTarget : pickAdTarget();
+  const adCount = Math.min(state.adCount + 1, adTarget);
+  update({ adCount, adTarget });
+  return adCount === adTarget;
+}
+
+export function resetAdCounter() {
+  update({ adCount: 0, adTarget: pickAdTarget() });
 }
 
 export const starBalance = (s = state) => totalStars(s) - (s.starsSpent || 0);

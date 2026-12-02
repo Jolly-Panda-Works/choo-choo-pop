@@ -8,7 +8,7 @@ import { ua } from '../anim/ua.js';
 import Modal from '../ui/Modal.jsx';
 import SolveTimer from '../ui/SolveTimer.jsx';
 import { ResultStars, Coin, Bulb, BackButton, Icon, HomeIcon, MapIcon, PowerIcon } from '../ui/icons.jsx';
-import { useSave, completeLevel, spendHint, addHints, tickAdCounter, spendPowerup, trackMission, saveDraft, clearDraft, markTaught, markUiTaught } from '../store.js';
+import { useSave, completeLevel, spendHint, addHints, tickAdCounter, resetAdCounter, spendPowerup, trackMission, saveDraft, clearDraft, markTaught, markUiTaught } from '../store.js';
 import { useT } from '../i18n.js';
 import { spendDemoHint } from '../store.js';
 import { getLevel, levelCount } from '../game/levels.js';
@@ -230,7 +230,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
     }
     setReward(res);
     if (demo && levelNo === 10) onDemoComplete?.();
-    adDue.current = tickAdCounter(levelNo);
+    adDue.current = !demo && tickAdCounter(levelNo);
     if (levelNo > TUTORIAL_LEVELS) {
       trackMission('win');
       trackMission('stars', stars);
@@ -347,24 +347,26 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
 
   // an ad may follow a finished level (skippable); never blocks the game
   const leaving = useRef(false);
-  const leave = async (fn) => {
+  const finishResult = async (fn, closeModal) => {
     if (leaving.current) return;
     leaving.current = true;
-    try {
-      sfx.click();
-      if (adDue.current) {
-        adDue.current = false;
-        await ads.interstitial(levelNo);
-      }
-      fn();
-    } finally {
-      leaving.current = false;
+    sfx.click();
+    if (adDue.current) {
+      adDue.current = false;
+      if (await ads.interstitial(levelNo)) resetAdCounter();
     }
+    const advance = () => {
+      leaving.current = false;
+      fn();
+    };
+    if (closeModal) closeModal(advance);
+    else advance();
   };
 
   // leaving a level in play asks first; the Android back button comes here too
   const goBack = () => {
     if (playing) setAskLeave(true);
+    else if (phase === 'won') finishResult(onExit);
     else onExit();
   };
   if (backRef) backRef.current = goBack;
@@ -465,7 +467,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
       {/* ---- level cleared ---- */}
       {phase === 'won' && (
         <Modal title={t(stageDone ? 'stageDone' : 'won')} titleClass="win-title" variant="station-result">
-          {(leave) => (
+          {(closeModal) => (
             <>
               <ResultStars n={stars} label={`${t.n(stars)} / ${t.n(3)} ★`} />
               {timed && <p className="small">{t('solveTime')}: <b dir="ltr">{t.n(formatTime(timer.elapsedMs))}</b></p>}
@@ -485,10 +487,10 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
                   <button
                     className="btn big yellow"
                     onClick={() =>
-                      leave(() => {
+                      finishResult(() => {
                         setPhase('next');
                         onNext();
-                      })
+                      }, closeModal)
                     }
                   >
                     {t('next')}
@@ -500,26 +502,27 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
                     aria-label={t('replay')}
                     title={t('replay')}
                     onClick={() =>
-                      leave(() => {
+                      finishResult(() => {
+                        completed.current = false;
                         timer.reset();
                         setHintsUsed(0);
                         setMistakes(0);
                         report('level_restarted');
-    Object.assign(attempt, { number: attempt.number + 1, moves: 0, hints: 0, undos: 0, ms: 0,
-      since: attempt.since === null ? null : performance.now() });
-    rememberAttempt();
-    report('level_started', { start_reason: 'restart' });
-    install({ past: [], present: freshBoard(level), future: [] });
+                        Object.assign(attempt, { number: attempt.number + 1, moves: 0, hints: 0, undos: 0, ms: 0,
+                          since: attempt.since === null ? null : performance.now() });
+                        rememberAttempt();
+                        report('level_started', { start_reason: 'restart' });
+                        install({ past: [], present: freshBoard(level), future: [] });
                         setPeekTrail(null);
                         setPeekUntil(0);
                         setPowerUsed(0);
                         setPhase('play');
-                      })
+                      }, closeModal)
                     }
                   >
                     <Icon name="repeat" />
                   </button>
-                  <button className="station-action-icon" aria-label={exitLabel} title={exitLabel} onClick={() => leave(onExit)}>
+                  <button className="station-action-icon" aria-label={exitLabel} title={exitLabel} onClick={() => finishResult(onExit, closeModal)}>
                     {demo ? <MapIcon /> : <HomeIcon />}
                   </button>
                 </div>

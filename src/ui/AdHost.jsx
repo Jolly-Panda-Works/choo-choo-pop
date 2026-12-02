@@ -15,7 +15,7 @@ export default function AdHost() {
   }, [ad, left]);
   if (!ad) return null;
   const close = (reward) => {
-    ad.done(ad.kind === 'rewarded' ? reward : undefined);
+    ad.done(ad.kind === 'interstitial' || reward);
     setAd(null);
   };
   return (
