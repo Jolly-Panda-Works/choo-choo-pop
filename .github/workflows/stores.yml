@@ -1,4 +1,4 @@
-name: Send approved Choo Choo Pop 1.11.1 to stores
+name: Send approved Choo Choo Pop 1.11.2 to stores
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: approved-choo-choo-pop-1-11-1
+  group: approved-choo-choo-pop-1-11-2
   cancel-in-progress: false
 
 jobs:
@@ -20,10 +20,10 @@ jobs:
         include:
           - store: bazaar
             script: pishkhan-release.mjs
-            digest: 1e858d66e19c7ad48a0a02093a7dad2b210ca8f94b1adacf01099dcbd9ef4f7c
+            digest: eaa0ccf57bb17d5ea6b817ab115884f5577677073b67c25f293884f05f82ff58
           - store: myket
             script: myket-release.mjs
-            digest: fea798546cbef66f5c36973b00d187cba22affa0e92d1cd31444c8446dbd3ca9
+            digest: a36a3762d34aca0bf81681e7430cb279501219374b59c527471043ab8a0aa170
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,8 +37,8 @@ jobs:
           STORE: ${{ matrix.store }}
           EXPECTED_SHA256: ${{ matrix.digest }}
         run: |
-          apk="choochoopop-v1.11.1-$STORE.apk"
-          gh release download v1.11.1 --repo "$GITHUB_REPOSITORY" --pattern "$apk"
+          apk="choochoopop-v1.11.2-$STORE.apk"
+          gh release download v1.11.2 --repo "$GITHUB_REPOSITORY" --pattern "$apk"
           printf '%s  %s\n' "$EXPECTED_SHA256" "$apk" | sha256sum --check
       - name: Submit for public review with automatic publication
         env:
@@ -49,4 +49,4 @@ jobs:
           BAZAAR_CHANNEL: public
           BAZAAR_AUTO_PUBLISH: 'true'
           MYKET_AUTO_PUBLISH: 'true'
-        run: node "scripts/$SUBMISSION_SCRIPT" "choochoopop-v1.11.1-$STORE.apk" --version 1.11.1 --code 1011001 --changelog store-release-notes.json
+        run: node "scripts/$SUBMISSION_SCRIPT" "choochoopop-v1.11.2-$STORE.apk" --version 1.11.2 --code 1011002 --changelog store-release-notes.json

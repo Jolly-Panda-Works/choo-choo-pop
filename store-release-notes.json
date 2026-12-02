@@ -1,5 +1,5 @@
 {
-  "version": "1.11.1",
-  "fa": "با زدن «شروع بازی»، مستقیم به آخرین مرحلهٔ بازشده می‌روید و می‌توانید پازل نیمه‌کاره را ادامه دهید.\nزمین و پس‌زمینهٔ بخش‌های بازی رنگ‌های متنوع‌تری دارند و جای دکمهٔ خروج و نشانگر سکه در صفحهٔ بازی هماهنگ شده است.",
-  "en": "Tap Play to jump straight to the latest unlocked level and resume an unfinished puzzle.\nExplore new colors across puzzle boards and backgrounds, and find the back button and coin counter in their familiar positions."
+  "version": "1.11.2",
+  "fa": "رفع باگ‌های ظاهری و نمایش تبلیغات در بازی",
+  "en": "Fixed visual bugs and enabled ads in the game."
 }
