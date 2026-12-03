@@ -4,7 +4,7 @@ import { difficultyOf, nodeKind } from '../game/levels.js';
 import { sfx } from '../audio.js';
 import { smoothPath, useWidth, useDragScroll, usePauseOffscreen } from './MapKit.jsx';
 
-// Forest (green) stages: every level is a little panda house on a winding railway, level 1 at the bottom -> 20 at the top.
+// Forest (green) stages: each puzzle is a panda house on a winding railway, from the first puzzle of the stage to the last.
 //   locked -> the house is shown in grey (with a padlock); unlocked -> in colour
 //   plaque of the house -> 3 stars: earned ones gold, the rest grey
 // Art: art/map/node/*.webp (made from the "house" + "star" deliverables); `plaque` = the empty star board of each house
@@ -45,7 +45,7 @@ export default function ForestTrack({ levels, unlocked, stars, onPick, label, nu
   const pad = nodeH * 0.7;
   const total = levels.length;
   const H = pad * 2 + (total - 1) * w * STEP + nodeH;
-  // centre of level i (0-based); level 1 is at the bottom
+  // centre of puzzle i in this stage (0-based)
   const pos = (i) => [(XS[i % XS.length] / 100) * w, H - pad - nodeH / 2 - i * w * STEP];
   const pts = levels.map((_, i) => pos(i));
 
@@ -59,7 +59,7 @@ export default function ForestTrack({ levels, unlocked, stars, onPick, label, nu
     if (!sc || !w) return undefined;
     const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
     const at = (i) => Math.max(0, Math.min(max, pts[i][1] - sc.clientHeight * 0.55));
-    const from = at(0); // level 1 is at the bottom
+    const from = at(0);
     const to = at(curIdx);
     sc.scrollTop = from;
     if (Math.abs(to - from) < 2) return undefined;
@@ -129,7 +129,7 @@ export default function ForestTrack({ levels, unlocked, stars, onPick, label, nu
                 <button
                   className="fn-btn"
                   disabled={locked}
-                  aria-label={`${label} ${i + 1}`}
+                  aria-label={`${label} ${num(n)}`}
                   onClick={() => {
                     sfx.click();
                     onPick(n);
@@ -138,7 +138,7 @@ export default function ForestTrack({ levels, unlocked, stars, onPick, label, nu
                   {here && <i className="node-shine" />}
                   {here && <img className="fn-pin" src={`${MAP_ART}ui/pin-panda.webp`} alt="" draggable="false" />}
                   <img className="fn-house" src={`${MAP_ART}node/${house}.webp`} alt="" draggable="false" />
-                  <b className="fn-n">{num(i + 1)}</b>
+                  <b className="fn-n">{num(n)}</b>
                   {locked && <NodeLock />}
                 </button>
                 <span className="fn-stars" aria-hidden="true" style={{ left: px + '%', top: py + ph / 2 + '%', width: pw + '%' }}>

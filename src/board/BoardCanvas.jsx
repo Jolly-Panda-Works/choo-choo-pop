@@ -5,7 +5,7 @@ import { sfx } from '../audio.js';
 import { SIDE_VEC, dirBetween, pathConnections, stepOnto, laneForCell, gateIsOuter } from '../game/logic.js';
 import { buildRoute, sampleRoute, trainTravel } from './route.js';
 import { peekMotion, peekPieceOpacity } from './peek.js';
-import { getSprites, getTrainSet, getRailSet, getPeekRailSet, getGrassSet } from './sprites.js';
+import { getSprites, getTrainSet, getRailSet, getPeekRailSet } from './sprites.js';
 import { drawGateArt, LANE_PAINT } from './gateArt.js';
 
 // Strict top-down 2D board drawn on a canvas with the PNG sprites from art/.
@@ -38,21 +38,26 @@ const CLUE = {
   ok: { btn: 'btnGreen', stroke: '#3f8f1c', fg: '#ffffff' },
   over: { btn: 'btnPink', stroke: '#b8304f', fg: '#ffffff' },
 };
+const CLUE_INK = '#0c2b47';
+const TOP_READOUT_HEIGHT = 0.52;
+const SIDE_READOUT_WIDTH = 0.62;
 const lineState = (count, clue) => (count === clue ? 'ok' : count > clue ? 'over' : 'normal');
 
-function layoutFor(level, W, H, reserveBottom) {
+function layoutFor(level, W, H, reserveBottom, consoleFinish) {
   const { rows, cols } = level;
   const has = [false, false, false, false];
   for (const l of level.lanes) for (const g of [l.entry, l.exit]) if (gateIsOuter(level, g)) has[g.side] = true;
   // column numbers sit above the board, row numbers right of it; a tunnel on that side pushes them further out
-  const topClue = -rows / 2 - (has[0] ? GATE_EXTENT + 0.62 : 0.82);
-  const rightClue = cols / 2 + (has[1] ? GATE_EXTENT + 0.62 : 0.82);
+  const topOffset = consoleFinish ? (has[0] ? 0.64 : 0.46) : (has[0] ? GATE_EXTENT + 0.62 : 0.82);
+  const rightOffset = consoleFinish ? (has[1] ? 0.69 : 0.51) : (has[1] ? GATE_EXTENT + 0.62 : 0.82);
+  const topClue = -rows / 2 - topOffset;
+  const rightClue = cols / 2 + rightOffset;
   const minX = -cols / 2 - (has[3] ? GATE_EXTENT + 0.16 : 0.24);
   const maxX = rightClue + 0.4;
   const minY = topClue - 0.4;
   const maxY = rows / 2 + (has[2] ? GATE_EXTENT + 0.16 : 0.24);
   const availH = Math.max(80, H - reserveBottom);
-  const pad = 12;
+  const pad = consoleFinish ? 5 : 12;
   const S = Math.max(10, Math.min((W - pad * 2) / (maxX - minX), (availH - pad * 2) / (maxY - minY), 100));
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
@@ -167,12 +172,14 @@ function draw(R, now) {
       which,
       vx,
       vy,
+      rockCell: gateIsOuter(level, info) ? null : (info.r + vy) * cols + info.c + vx,
       cx: px(info.c - cols / 2 + 0.5 + vx * dist),
       cy: py(info.r - rows / 2 + 0.5 + vy * dist),
       rot: (info.side - 2) * Math.PI / 2,
     };
   };
   const gates = level.lanes.flatMap((_, li) => [gateOf(li, 'entry'), gateOf(li, 'exit')]);
+  const gateRocks = new Set(gates.map(gate => gate.rockCell));
   const multi = level.lanes.length > 1;
   // keep only the board side of a gate's plane (everything beyond the gate centre is hidden)
   const clipInside = (gt) => {
@@ -195,6 +202,16 @@ function draw(R, now) {
   const by = py(-rows / 2) - 0.17 * S;
   const bw = cols * S + 0.34 * S;
   const bh = rows * S + 0.34 * S;
+  if (R.consoleFinish) {
+    g.beginPath();
+    g.roundRect(px(-cols / 2 - 0.03), py(lay.topClue - TOP_READOUT_HEIGHT / 2 - 0.04), (cols + 0.06) * S, (TOP_READOUT_HEIGHT + 0.08) * S, 0.13 * S);
+    g.roundRect(px(lay.rightClue - SIDE_READOUT_WIDTH / 2 - 0.04), py(-rows / 2 - 0.03), (SIDE_READOUT_WIDTH + 0.08) * S, (rows + 0.06) * S, 0.13 * S);
+    g.fillStyle = '#0c4690';
+    g.fill();
+    g.lineWidth = Math.max(1, S * 0.037);
+    g.strokeStyle = R.coach?.clues ? '#ffc06a' : R.consoleFinish.highlight;
+    g.stroke();
+  }
   g.save();
   g.shadowColor = 'rgba(10,70,90,0.38)';
   g.shadowBlur = S * 0.22;
@@ -215,18 +232,28 @@ function draw(R, now) {
   const laneOf = new Map();
   R.paths.forEach((p, li) => p.forEach((c) => laneOf.set(c, li)));
   const givenSet = new Set(level.given);
-  const [grassA, grassB] = getGrassSet(R.groundHue);
   g.save();
   g.beginPath();
   g.roundRect(px(-cols / 2), py(-rows / 2), cols * S, rows * S, S * 0.08);
   g.clip();
+  const ground = R.ground;
+  if (ground) {
+    const scale = Math.max(cols * S / ground.width, rows * S / ground.height);
+    const width = ground.width * scale;
+    const height = ground.height * scale;
+    g.drawImage(ground, px(0) - width / 2, py(0) - height / 2, width, height);
+  }
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
       const x = px(c - cols / 2);
       const y = py(r - rows / 2);
-      const img = (r + c) % 2 ? grassA : grassB;
-      g.drawImage(img, x, y, S + 0.6, S + 0.6);
+      if (!ground) {
+        g.drawImage((r + c) % 2 ? sp.grassA : sp.grassB, x, y, S + 0.6, S + 0.6);
+      } else if ((r + c) % 2) {
+        g.fillStyle = 'rgba(24,46,43,0.12)';
+        g.fillRect(x, y, S, S);
+      }
       if (multi && inPath.has(i)) {
         g.globalAlpha = 0.3;
         g.fillStyle = LANE_PAINT[laneOf.get(i) % LANE_PAINT.length].body;
@@ -243,16 +270,20 @@ function draw(R, now) {
       }
     }
   }
-  // Blocked tiles keep their darker ground beneath the canopy.
+  // The rock occupies the blocked neighbor; the gate sign is drawn above it.
   for (const bi of level.blocks) {
     const x = px((bi % cols) - cols / 2 + 0.5);
     const y = py(Math.floor(bi / cols) - rows / 2 + 0.5);
-    g.fillStyle = 'rgba(40,110,50,0.55)';
-    g.fillRect(x - S / 2, y - S / 2, S + 0.6, S + 0.6);
-    drawScenery(g, sp.boardCanopy, x, y, S * 0.74);
+    if (R.consoleFinish && gateRocks.has(bi)) {
+      drawScenery(g, sp.gateRock, x, y, S * 1.07);
+    } else {
+      g.fillStyle = 'rgba(40,110,50,0.55)';
+      g.fillRect(x - S / 2, y - S / 2, S + 0.6, S + 0.6);
+      drawScenery(g, sp.boardCanopy, x, y, S * 0.74);
+    }
   }
   // soft grid lines
-  g.strokeStyle = 'rgba(30,90,30,0.14)';
+  g.strokeStyle = R.consoleFinish ? 'rgba(255,255,255,0.48)' : 'rgba(30,90,30,0.14)';
   g.lineWidth = 1;
   g.beginPath();
   for (let r = 1; r < rows; r++) {
@@ -334,11 +365,35 @@ function draw(R, now) {
   }
 
   // --- numbers
-  const drawClue = (n, state, wx, wy, signalAt) => {
-    const st = CLUE[state];
+  const drawClue = (n, state, wx, wy, signalAt, column) => {
     const x = px(wx);
     const y = py(wy);
     const age = signalAt == null || R.reduceMotion ? 1 : Math.min(1, (now - signalAt) / CLUE_PULSE_MS);
+    if (R.consoleFinish) {
+      const length = S * 0.97;
+      const depth = S * (column ? TOP_READOUT_HEIGHT : SIDE_READOUT_WIDTH);
+      const art = sp.clueFaceTrim;
+      const pointer = sp.clueTabTrim;
+      g.save();
+      g.translate(x, y);
+      if (!column) g.rotate(Math.PI / 2);
+      if (age < 1) g.filter = `brightness(${1 + Math.sin(Math.PI * age) * 0.16})`;
+      g.drawImage(sp.clueFaces[state], art.x, art.y, art.w, art.h, -length / 2, -depth / 2, length, depth);
+      g.filter = 'none';
+      // The reference has a short beveled chevron attached to the enamel, even above a gate.
+      const tipWidth = S * 0.35;
+      const tipHeight = S * 0.225;
+      g.drawImage(sp.clueTab, pointer.x, pointer.y, pointer.w, pointer.h, -tipWidth / 2, depth / 2 - S * 0.045, tipWidth, tipHeight);
+      g.restore();
+
+      g.font = boardFont(S * 0.36);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = CLUE_INK;
+      g.fillText(formatNumber(n), x, y + S * 0.02);
+      return;
+    }
+    const st = CLUE[state];
     const rad = S * 0.3 * (1 + 0.17 * Math.sin(age * Math.PI) * (1 - age));
     const img = sp[st.btn];
     const w = rad * 2 * 1.36; // the sprite includes its white rim and base plate
@@ -365,10 +420,10 @@ function draw(R, now) {
     }
   };
   level.colClues.forEach((n, c) =>
-    drawClue(n, lineState(R.counts.cols[c], n), c - cols / 2 + 0.5, lay.topClue, R.cluePulses.cols[c]),
+    drawClue(n, lineState(R.counts.cols[c], n), c - cols / 2 + 0.5, lay.topClue, R.cluePulses.cols[c], true),
   );
   level.rowClues.forEach((n, r) =>
-    drawClue(n, lineState(R.counts.rows[r], n), lay.rightClue, r - rows / 2 + 0.5, R.cluePulses.rows[r]),
+    drawClue(n, lineState(R.counts.rows[r], n), lay.rightClue, r - rows / 2 + 0.5, R.cluePulses.rows[r], false),
   );
   if (R.coach?.star) {
     for (const gi of level.given) {
@@ -505,7 +560,7 @@ function draw(R, now) {
   }
 }
 
-export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peekTrail = null, notes = {}, noteMode = false, onNote, evalResult, phase, coach, skin, railSkin, groundHue = 0, reserveBottom = 0, onPath, onRunDone, interactive = true, stationMotion = false, introAttempt = null, shortIntro = false }) {
+export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peekTrail = null, notes = {}, noteMode = false, onNote, evalResult, phase, coach, skin, railSkin, ground, consoleFinish, reserveBottom = 0, onPath, onRunDone, interactive = true, stationMotion = false, introAttempt = null, shortIntro = false }) {
   const wrapRef = useRef(null);
   const cvRef = useRef(null);
   const R = useRef({
@@ -519,12 +574,17 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     phase: 'play',
   });
   const cbRef = useRef({});
-  cbRef.current = { onNote, noteMode, onPath, onRunDone, pathRef, level, reserveBottom };
+  cbRef.current = { onNote, noteMode, onPath, onRunDone, pathRef, level, reserveBottom, consoleFinish };
 
   // keep the draw state in sync with props
   useEffect(() => {
     const r = R.current;
     const levelChanged = r.level !== level;
+    if (r.W && (levelChanged || r.reserveBottom !== reserveBottom || r.consoleFinish !== consoleFinish)) {
+      r.lay = layoutFor(level, r.W, r.H, reserveBottom, consoleFinish);
+    }
+    r.reserveBottom = reserveBottom;
+    r.consoleFinish = consoleFinish;
     r.level = level;
     r.paths = paths;
     r.notes = notes;
@@ -541,7 +601,6 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     if (levelChanged) {
       r.appear = new Map(paths.flat().map((cell) => [cell, -Infinity]));
       r.cluePulses = { rows: [], cols: [] };
-      if (r.W) r.lay = layoutFor(level, r.W, r.H, reserveBottom);
     } else {
       const now = performance.now();
       for (const axis of ['rows', 'cols']) {
@@ -556,7 +615,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     r.coach = coach;
     r.skin = skin;
     r.railSkin = railSkin;
-    r.groundHue = groundHue;
+    r.ground = ground;
     r.onRunDone = () => cbRef.current.onRunDone?.();
     r.stationMotion = stationMotion;
     if (phase === 'play' && introAttempt !== null && r.introAttempt !== introAttempt) {
@@ -588,7 +647,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     }
     r.phase = phase;
     r.dirty = true;
-  }, [level, paths, evalResult, phase, coach, skin, railSkin, groundHue, reserveBottom, peekUntil, peekTrail, notes, stationMotion, introAttempt, shortIntro]);
+  }, [level, paths, evalResult, phase, coach, skin, railSkin, ground, consoleFinish, reserveBottom, peekUntil, peekTrail, notes, stationMotion, introAttempt, shortIntro]);
 
   useEffect(() => {
     if (phase !== 'run') return;
@@ -616,7 +675,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
       cv.width = Math.round(r.W * dpr);
       cv.height = Math.round(r.H * dpr);
       const lv = cbRef.current.level;
-      r.lay = layoutFor(lv, r.W, r.H, cbRef.current.reserveBottom);
+      r.lay = layoutFor(lv, r.W, r.H, cbRef.current.reserveBottom, cbRef.current.consoleFinish);
       r.dirty = true;
     };
     const ro = new ResizeObserver(resize);

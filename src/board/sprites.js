@@ -32,6 +32,9 @@ const FILES = {
   smoke: 'train/smoke.png',
   hand: 'ui/move-hand.webp',
   boardCanopy: 'tiles/canopy-top.png',
+  gateRock: 'console/gate-rock.png',
+  clueFace: 'console/clue-enamel.png',
+  clueTab: 'console/clue-pointer.png',
   boardWall: 'tiles/timber-barrier-top.png',
 };
 
@@ -145,7 +148,7 @@ let spritesPromise = null;
 let sprites = null;
 const trainSets = new Map();
 const railSets = new Map();
-const grassSets = new Map();
+let groundTexture = null;
 
 // Dedicated looks load one at a time, so only what the screen shows is in memory.
 // A set that does not load keeps the recoloured fallback.
@@ -179,6 +182,13 @@ export function loadSprites() {
         s.half = halfStraight(s.straight);
         s.engineTrim = trim(s.engine);
         s.wagonTrim = trim(s.wagonBlue);
+        s.clueFaceTrim = trim(s.clueFace);
+        s.clueTabTrim = trim(s.clueTab);
+        s.clueFaces = {
+          normal: s.clueFace,
+          ok: tintToCanvas(s.clueFace, 135),
+          over: tintToCanvas(s.clueFace, 353),
+        };
         sprites = s;
         return s;
       },
@@ -189,21 +199,16 @@ export function loadSprites() {
 
 export const getSprites = () => sprites;
 
-export function getGrassSet(hue) {
-  const { grassA, grassB } = sprites;
-  if (!hue) return [grassA, grassB];
-  if (!grassSets.has(hue)) {
-    grassSets.set(hue, [grassA, grassB].map(source => {
-      const tile = document.createElement('canvas');
-      tile.width = source.width;
-      tile.height = source.height;
-      const g = tile.getContext('2d');
-      g.filter = `hue-rotate(${hue}deg)`;
-      g.drawImage(source, 0, 0);
-      return tile;
-    }));
+export function loadGroundTexture(src) {
+  if (!src) return null;
+  if (groundTexture?.src !== src) {
+    const request = loadImage(src).catch(() => {
+      if (groundTexture?.request === request) groundTexture = null;
+      return null;
+    });
+    groundTexture = { src, request };
   }
-  return grassSets.get(hue);
+  return groundTexture.request;
 }
 
 /** Amber steel on the classic rail sprites marks a suggested route. */
@@ -232,7 +237,7 @@ export function holdSprites() {
       spritesPromise = null;
       trainSets.clear();
       railSets.clear();
-      grassSets.clear();
+      groundTexture = null;
       looks.clear();
     }, RELEASE_MS);
   };

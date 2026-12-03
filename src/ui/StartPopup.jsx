@@ -21,7 +21,7 @@ const SLOT_Y = 566;
 const SLOTS = ['freeze', 'peek', 'hint'];
 
 /** "Level #" popup shown before a station starts: name, stars, the boosters taught so far, Play and Back. */
-export default function StartPopup({ levelNo, inStage, stars, tutorial, onPlay, onClose }) {
+export default function StartPopup({ levelNo, stars, tutorial, onPlay, onClose }) {
   const t = useT();
   const save = useSave();
   const [picks, setPicks] = useState([]);
@@ -40,7 +40,7 @@ export default function StartPopup({ levelNo, inStage, stars, tutorial, onPlay, 
     <>
       <Popup dw={DW} dh={DH} o={[0, 0]} bg="station-frame">
         <div className="ptxt" style={{ ...rect(CENTER_X - 356, earnedStars ? 344 : 414, 712, 90), ...fs(66), color: '#1f5662' }}>
-          {t('station')} {t.n(inStage)}
+          {t('station')} {t.n(levelNo)}
         </div>
         {Array.from({ length: earnedStars }, (_, i) => {
           const offset = i - (earnedStars - 1) / 2;

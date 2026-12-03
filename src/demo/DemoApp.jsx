@@ -51,7 +51,7 @@ export default function DemoApp() {
    update({demoSocialPending:'telegram'});
    fetch('/api/social/telegram/prepare',{method:'POST'}).catch(()=>{});
  };
- return <div className={'app demo-app '+(level?'on-game':'on-demo')} style={{'--grass': `url(${ART}tiles/grass-b.png)`}}>
+ return <div className={'app demo-app '+(level?'on-game':'on-demo')}>
    <IconDefs />
    <div className="rotate-hint">{t('portraitOnly')}</div>
    {!level && <HomeScene decor />}

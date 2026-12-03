@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSave, update, refreshMissions, currentLang } from './store.js';
 import { useT } from './i18n.js';
 import { levelCount, getLevel } from './game/levels.js';
-import { stageOfLevel, indexInStage } from './game/stages.js';
+import { stageOfLevel } from './game/stages.js';
 import { isTutorial } from './game/tutorial.js';
 import { ART } from './board/sprites.js';
 import { IS_IRANIAN_STORE, MOCK_SERVICES } from './config.js';
@@ -26,13 +26,13 @@ import { Icon, IconDefs, CoinChip } from './ui/icons.jsx';
 import HomeScene from './ui/HomeScene.jsx';
 import CloudWipe, { CLOSE_MS, OPEN_MS } from './ui/CloudWipe.jsx';
 
-const GROUND_COLORS = [
-  { hue: 0, base: '#7fd46c' },
-  { hue: -42, base: '#c4bc59' },
-  { hue: 42, base: '#62cda7' },
-  { hue: 94, base: '#6ec5dc' },
-  { hue: 155, base: '#9e9fe7' },
-  { hue: 230, base: '#dca1b5' },
+const STAGE_GROUNDS = [
+  'ground-meadow-v1.jpg',
+  'ground-lakeshore-v1.jpg',
+  'ground-hills-v1.jpg',
+  'ground-waterfall-v1.jpg',
+  'ground-moss-v1.jpg',
+  'ground-clover-v1.jpg',
 ];
 const POPUP_CLOSE_MS = 200; // the popleave animation in styles.css
 const COIN_LINK = new Set(['shop', 'missions', 'settings', 'custom']);
@@ -170,9 +170,12 @@ export default function App({ initialLevel } = {}) {
   }, []);
 
   const inGame = screen.name === 'game';
-  const ground = inGame ? GROUND_COLORS[stageOfLevel(screen.level) - 1] : GROUND_COLORS[0];
+  const stage = inGame ? stageOfLevel(screen.level) : null;
+  const ground = STAGE_GROUNDS[stage - 1];
+  const groundSrc = ground ? ART + 'tiles/' + ground : undefined;
+  const openCoins = () => setOverlay('coins');
   return (
-    <div className={'app on-' + screen.name + (overlay ? ' popup-open' : '') + (leaving ? ' popup-leaving' : '')} style={{ '--grass': `url(${ART}tiles/grass-b.png)`, '--ground-hue': `${ground.hue}deg`, '--ground-base': ground.base }}>
+    <div className={'app on-' + screen.name + (overlay ? ' popup-open' : '') + (leaving ? ' popup-leaving' : '')}>
       <IconDefs />
       {screen.name === 'story' && <HomeScene />}
       <div className="rotate-hint"><Icon name="repeat" /> {t('portraitOnly')}</div>
@@ -192,7 +195,7 @@ export default function App({ initialLevel } = {}) {
           paused={!!overlay || !!adReward}
           levelNo={screen.level}
           startPicks={screen.picks}
-          groundHue={ground.hue}
+          groundSrc={groundSrc}
           onExit={() => replace('home')}
           onNext={() => askStart(Math.min(levelCount, screen.level + 1))}
           onShop={() => setOverlay('shop')}
@@ -210,7 +213,6 @@ export default function App({ initialLevel } = {}) {
         <StartPopup
           key={startLevel}
           levelNo={startLevel}
-          inStage={indexInStage(startLevel)}
           stars={save.stars[startLevel] || 0}
           tutorial={isTutorial(getLevel(startLevel))}
           onPlay={(picks) => {
@@ -226,11 +228,11 @@ export default function App({ initialLevel } = {}) {
       {overlay === 'shop' && <Shop onBack={() => closeOverlay()} />}
       {overlay === 'coins' && <CoinShop onBack={() => closeOverlay()} />}
       {/* the balance stays in sight over the dim layer; it opens the coin shop only from popups that are safe to leave */}
-      {(overlay || inGame || screen.name === 'home') && (
+      {(overlay || screen.name === 'home') && (
         <CoinChip
           className={overlay ? 'over-coins' : ''}
           amount={t.n(save.coins - (overlay === 'spin' ? wheelCoinsInFlight : 0))}
-          onClick={overlay ? (COIN_LINK.has(overlay) ? () => closeOverlay('coins') : undefined) : () => setOverlay('coins')}
+          onClick={overlay ? (COIN_LINK.has(overlay) ? () => closeOverlay('coins') : undefined) : openCoins}
           label={t('coins')}
         />
       )}

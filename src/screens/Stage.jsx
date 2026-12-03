@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSave, starsInRange } from '../store.js';
 import { useT } from '../i18n.js';
-import { STAGES, stageLevels, stageBuilt, indexInStage } from '../game/stages.js';
+import { STAGES, stageLevels, stageBuilt } from '../game/stages.js';
 import { difficultyOf, nodeKind, getLevel } from '../game/levels.js';
 import { NODE_BTN, STAGE_THEMES } from '../game/mapTheme.js';
 import { STAGE_SIZE } from '../config.js';
@@ -133,7 +133,7 @@ export default function Stage({ stageId, onBack, onPick, onCoins, onStage }) {
                     sfx.click();
                     setPicked(n);
                   }}
-                  aria-label={`${t('station')} ${i + 1}`}
+                  aria-label={`${t('station')} ${t.n(n)}`}
                 >
                   {here && <i className={'node-shine ' + ua('level-scene-shine-shine-idle')} />}
                   {here && <Marker skin={save.pandaSkin} />}
@@ -144,8 +144,8 @@ export default function Stage({ stageId, onBack, onPick, onCoins, onStage }) {
                     alt=""
                     draggable="false"
                   />
-                  {!locked && <b className="lv-n">{t.n(i + 1)}</b>}
-                  {locked && nextLocked && <b className="lv-n dim">{t.n(i + 1)}</b>}
+                  {!locked && <b className="lv-n">{t.n(n)}</b>}
+                  {locked && nextLocked && <b className="lv-n dim">{t.n(n)}</b>}
                   {locked && <Lock />}
                 </button>
                 {locked ? <span className="lv-stars ghost" /> : <Stars3 n={s} />}
@@ -161,7 +161,6 @@ export default function Stage({ stageId, onBack, onPick, onCoins, onStage }) {
         <StartPopup
           key={picked}
           levelNo={picked}
-          inStage={indexInStage(picked)}
           stars={save.stars[picked] || 0}
           tutorial={isTutorial(pickedLevel)}
           onPlay={(picks) => onPick(picked, picks)}

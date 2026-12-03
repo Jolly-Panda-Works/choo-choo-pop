@@ -1,19 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { track, firstPlay } from '../services/analytics.js';
 import { getState, update, totalStars } from '../store.js';
 import BoardCanvas from '../board/BoardCanvas.jsx';
-import { loadSprites, loadLook, holdSprites, UI_ART } from '../board/sprites.js';
+import { loadSprites, loadLook, holdSprites, loadGroundTexture, UI_ART } from '../board/sprites.js';
 import Panda from '../ui/Panda.jsx';
 import { ua } from '../anim/ua.js';
 import Modal from '../ui/Modal.jsx';
 import LeaveStationPopup from '../ui/LeaveStationPopup.jsx';
-import SolveTimer from '../ui/SolveTimer.jsx';
-import { ResultStars, Coin, Bulb, BackButton, Icon, HomeIcon, MapIcon, PowerIcon } from '../ui/icons.jsx';
+import { CONSOLE_ART, ConsoleButton, ConsoleClock, ConsolePanda } from '../ui/ConsoleControls.jsx';
+import { ResultStars, Coin, Bulb, Icon, HomeIcon, MapIcon, PowerIcon } from '../ui/icons.jsx';
 import { useSave, completeLevel, spendHint, addHints, tickAdCounter, resetAdCounter, spendPowerup, trackMission, saveDraft, clearDraft, markTaught, markUiTaught } from '../store.js';
 import { useT } from '../i18n.js';
 import { spendDemoHint } from '../store.js';
 import { getLevel, levelCount } from '../game/levels.js';
 import { stageOfLevel, indexInStage } from '../game/stages.js';
+import { CONSOLE_FINISH } from '../game/consoleTheme.js';
 import { startPaths, evaluate, applyHint, peekSegment } from '../game/logic.js';
 import { boardSignature, freshBoard, restoreDraft, pushBoard, undoBoard, redoBoard } from '../game/boardState.js';
 import { timeTargets, timedStars, formatTime } from '../game/timing.js';
@@ -24,12 +25,13 @@ import { sfx } from '../audio.js';
 import { ads } from '../services/ads.js';
 import { TUTORIAL_LEVELS, STAGE_SIZE, POWERUPS, TIMER_FIRST_LEVEL, FREEZE_MS, powerAvailable, PEEK_MS, IDLE_HINT_MS } from '../config.js';
 
-export default function Game({ demo = false, onDemoNoHints, onDemoComplete, levelOverride, paused = false, levelNo, startPicks = [], groundHue = 0, onExit, onNext, onShop, backRef }) {
+export default function Game({ demo = false, onDemoNoHints, onDemoComplete, levelOverride, paused = false, levelNo, startPicks = [], groundSrc, onExit, onNext, onShop, backRef }) {
   const baseLevel = useMemo(() => levelOverride || getLevel(levelNo), [levelNo, levelOverride]);
   const level = baseLevel;
   const save = useSave();
   const t = useT();
   const [ready, setReady] = useState(false);
+  const [ground, setGround] = useState(null);
   const restored = useRef(restoreDraft(level, save.drafts?.[levelNo]));
   const [attempt] = useState(() => {
     const previous = save.attempts?.[levelNo] || 0;
@@ -91,12 +93,24 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   const toastTimer = useRef();
   const adDue = useRef(false);
   const tutorial = isTutorial(level);
-  const stage = stageOfLevel(levelNo);
+  const railMotion = useRef(0);
+  const reactionTimeout = useRef();
+  const [railReaction, setRailReaction] = useState(0);
+  useEffect(() => () => clearTimeout(reactionTimeout.current), []);
 
   useEffect(() => {
     const release = holdSprites();
-    Promise.all([loadSprites(), loadLook('train', save.trainSkin), loadLook('rail', save.railSkin)]).then(() => setReady(true));
-    return release;
+    let active = true;
+    Promise.all([loadGroundTexture(groundSrc), loadSprites(), loadLook('train', save.trainSkin), loadLook('rail', save.railSkin)])
+      .then(([texture]) => {
+        if (!active) return;
+        setGround(texture);
+        setReady(true);
+      });
+    return () => {
+      active = false;
+      release();
+    };
   }, []);
 
   const result = useMemo(() => evaluate(level, paths), [level, paths]);
@@ -134,7 +148,6 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
       landscape.removeEventListener('change', sync);
     };
   }, [ready, playing, pauseReason]);
-  const liveStars = timed ? timedStars(timer.elapsedMs, targets) : 3;
 
   // after a moment without a move the finger shows what to do next (the tutorial coach, or the idle hint of a station)
   useEffect(() => {
@@ -162,6 +175,11 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
     const previous = historyRef.current;
     const changed = pushBoard(previous, { paths: next, notes: nextNotes });
     if (changed !== previous) attempt.moves++;
+    if (next.flat().length > previous.present.paths.flat().length) {
+      setRailReaction(++railMotion.current);
+      clearTimeout(reactionTimeout.current);
+      reactionTimeout.current = setTimeout(() => setRailReaction(0), 360);
+    }
     install(changed);
   }, [install]);
   useEffect(() => {
@@ -196,7 +214,8 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   const onPath = useCallback(next => {
     const prev = historyRef.current.present.paths;
     commit(next);
-    if (next.flat().length > prev.flat().length) sfx.lay(next.flat().length); else sfx.undo();
+    const count = next.flat().length;
+    if (count > prev.flat().length) sfx.lay(count); else sfx.undo();
   }, [commit]);
 
   // solved -> train runs
@@ -373,25 +392,37 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   if (backRef) backRef.current = goBack;
 
   const lastLevel = levelNo >= (demo ? 10 : levelCount);
-  const inStage = indexInStage(levelNo);
-  const stageDone = !demo && inStage === STAGE_SIZE;
+  const stageDone = !demo && indexInStage(levelNo) === STAGE_SIZE;
   const exitLabel = t(demo ? 'backToMap' : 'backToHome');
   const taughtPowers = demo ? [] : POWERUPS.filter((p) => powerAvailable(p.id, levelNo, save.taught));
+  const stationTitle = `${t('station')} ${t.n(levelNo)}`;
+  const crownArcId = useId();
+  const hintCount = demo || !tutorial ? t.n(demo ? save.demoHints : save.hints) : null;
 
   if (!ready) return <main className="screen game" />;
 
   return (
     <main className="screen game">
-      <header className="topbar">
-        <BackButton onClick={goBack} label={t('back')} />
-        <div className="title-block">
-          <h2 className={shortIntro ? undefined : 'station-sign-enter'}>
-            {t('station')} {t.n(inStage)}
+      <header className="game-hud-header">
+        <div className="console-crown">
+          <h2 aria-label={stationTitle}>
+            <svg className={shortIntro ? undefined : 'station-sign-enter'} viewBox="0 0 220 52" aria-hidden="true">
+              <defs><path id={crownArcId} d="M12 49 Q110 12 208 49" /></defs>
+              <text textAnchor="middle">
+                <textPath href={`#${crownArcId}`} startOffset="50%">{stationTitle}</textPath>
+              </text>
+            </svg>
           </h2>
+        </div>
+        <div className="game-instruments">
+          <ConsoleButton part="exit" className="game-exit" onClick={goBack} aria-label={exitLabel}>
+            <img className="console-exit-icon" src={CONSOLE_ART + 'exit-sign.png'} alt="" draggable="false" />
+          </ConsoleButton>
+          <ConsolePanda elapsedMs={timer.elapsedMs} targets={targets} frozen={timer.freezeRemainingMs > 0} railReaction={railReaction} solved={result.solved} />
+          <ConsoleClock elapsedMs={timer.elapsedMs} targets={targets} frozen={timer.freezeRemainingMs > 0} idle={!timed} />
         </div>
       </header>
 
-      {timed && <SolveTimer elapsedMs={timer.elapsedMs} freezeRemainingMs={timer.freezeRemainingMs} targets={targets} stars={liveStars} />}
       <div className="board-wrap">
         <BoardCanvas
           level={level}
@@ -407,7 +438,8 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
           coach={noteMode ? null : coach || idleHint}
           skin={save.trainSkin}
           railSkin={save.railSkin}
-          groundHue={groundHue}
+          ground={ground}
+          consoleFinish={CONSOLE_FINISH}
           reserveBottom={tutorial ? 104 : 0}
           onPath={onPath}
           onRunDone={onRunDone}
@@ -424,38 +456,40 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
         {toast && <div className="toast">{toast}</div>}
       </div>
 
-      {taughtPowers.length > 0 && (
-        <div className="powers">
-          {taughtPowers.map((p) => (
-            <button key={p.id} className="power" onClick={() => usePower(p.id)} disabled={!playing || (p.id === 'freeze' && timer.freezeRemainingMs > 0)} aria-label={t('pw_' + p.id)}>
-              <PowerIcon id={p.id} size={28} />
-              <span>{t('pw_' + p.id)}</span>
-              <i className="badge">{t.n(save.powerups[p.id] || 0)}</i>
-            </button>
-          ))}
+      <footer className="game-hud-actions" aria-label={t('gameTools')}>
+        {taughtPowers.length > 0 && (
+          <div className="powers">
+            {taughtPowers.map((p) => (
+              <ConsoleButton key={p.id} part={p.id} className="power" onClick={() => usePower(p.id)} disabled={!playing || (p.id === 'freeze' && timer.freezeRemainingMs > 0)} aria-label={t('pw_' + p.id)}>
+                <PowerIcon id={p.id} size={28} />
+                <i className="badge">{t.n(save.powerups[p.id] || 0)}</i>
+              </ConsoleButton>
+            ))}
+          </div>
+        )}
+        <div className="controls">
+          <ConsoleButton part="undo" className="ctl" onClick={undo} disabled={!playing || !history.past.length} aria-label={t('undo')}>
+            <img src={`${UI_ART}undo.png`} width="30" height="30" alt="" draggable="false" />
+          </ConsoleButton>
+          <ConsoleButton part="redo" className="ctl" onClick={redo} disabled={!playing || !history.future.length} aria-label={t('redo')}>
+            <img src={`${UI_ART}undo.png`} width="30" height="30" style={{ transform: 'scaleX(-1)' }} alt="" draggable="false" />
+          </ConsoleButton>
+          <ConsoleButton part="notes" className="ctl" onClick={() => { setNoteMode(v => !v); if (!noteMode) say(t('notesHelp')); }} disabled={!playing} aria-pressed={noteMode} aria-label={t(noteMode ? 'drawRails' : 'notes')}>
+            <img src={UI_ART + (noteMode ? 'icon-rails-v1.png' : 'icon-notes-v1.png')} width="30" height="30" alt="" draggable="false" />
+          </ConsoleButton>
+          <ConsoleButton part="hint" className="ctl" onClick={hint} disabled={!playing} aria-label={hintCount === null ? t('hint') : `${t('hint')} ${hintCount}`}>
+            <Bulb size={30} />
+            {hintCount !== null && <i className="badge">{hintCount}</i>}
+          </ConsoleButton>
+          <ConsoleButton part="restart" className="ctl" onClick={restart} disabled={!playing} aria-label={t('restart')}>
+            <img src={`${UI_ART}restart.png`} width="30" height="30" alt="" draggable="false" />
+          </ConsoleButton>
         </div>
-      )}
-      <footer className="controls">
-        <button className="ctl" onClick={undo} disabled={!playing || !history.past.length}>
-          <img src={`${UI_ART}undo.png`} width="30" height="30" alt="" draggable="false" />
-          <span>{t('undo')}</span>
-        </button>
-        <button className="ctl" onClick={redo} disabled={!playing || !history.future.length}><img src={`${UI_ART}undo.png`} width="30" height="30" style={{ transform: 'scaleX(-1)' }} alt="" draggable="false" /><span>{t('redo')}</span></button>
-        <button className="ctl" onClick={() => { setNoteMode(v => !v); if (!noteMode) say(t('notesHelp')); }} disabled={!playing} aria-pressed={noteMode}><img src={UI_ART + (noteMode ? 'icon-rails-v1.png' : 'icon-notes-v1.png')} width="30" height="30" alt="" draggable="false" /><span>{t(noteMode ? 'drawRails' : 'notes')}</span></button>
-        <button className="ctl" onClick={hint} disabled={!playing}>
-          <Bulb size={30} />
-          <span>{t('hint')}</span>
-          {(demo || !tutorial) && <i className="badge">{t.n(demo ? save.demoHints : save.hints)}</i>}
-        </button>
-        <button className="ctl" onClick={restart} disabled={!playing}>
-          <img src={`${UI_ART}restart.png`} width="30" height="30" alt="" draggable="false" />
-          <span>{t('restart')}</span>
-        </button>
       </footer>
 
       {lessonOpen && <Modal key={lesson.id} pose="point" title={t(lesson.title)} variant="tutorial">
         <div className="intro-icon">
-          {lesson.id === 'timer' && <SolveTimer elapsedMs={0} freezeRemainingMs={0} targets={targets} stars={3} />}
+          {lesson.id === 'timer' && <ConsoleClock elapsedMs={0} targets={targets} />}
           {lesson.power && <PowerIcon id={lesson.power} size={76} />}
           {lesson.bulb && <Bulb size={76} />}
           {lesson.art && <img src={UI_ART + lesson.art} alt="" width={76} style={{ transform: lesson.mirror ? 'scaleX(-1)' : undefined }} />}

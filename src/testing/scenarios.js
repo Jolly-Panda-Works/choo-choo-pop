@@ -1,5 +1,5 @@
 import { getLevel, levelCount } from '../game/levels.js';
-import { POWERUP_TEACH, TIMER_FIRST_LEVEL } from '../game/constants.js';
+import { POWERUP_TEACH, STAGE_SIZE, TIMER_FIRST_LEVEL } from '../game/constants.js';
 import { CONTROL_LESSONS } from '../game/introductions.js';
 import { boardSignature, freshBoard } from '../game/boardState.js';
 import { timeTargets } from '../game/timing.js';
@@ -12,6 +12,7 @@ const firstLevel = (matches) => {
 export const testScenarios = [
   { id: 'all', level: firstLevel((level) => level.lanes.length === 2 && level.fixed.length && level.walls.length), title: 'همهٔ امکانات در یک مرحله', description: 'هر دو سوپرپاور، تایمر، یادداشت، دیوار، ریل ثابت و دو قطار' },
   { id: 'quick-win', level: 87, title: 'تست سریع حرکت و برد', description: 'یک ریل مانده. «راهنما» را بزن تا دو قطار، صدا و جشن برد را ببینی.', nearWin: true },
+  { id: 'stage-boundary', level: STAGE_SIZE, title: 'شماره‌گذاری در مرز دو بخش', description: 'با «راهنما» ایستگاه ۲۰ را تمام کن و شمارهٔ ایستگاه بعد را ببین.', nearWin: true },
   { id: 'between-level-ad', level: 87, title: 'تبلیغ بین مراحل', description: '«راهنما» را بزن و بعد از برد، «ایستگاه بعد» را انتخاب کن تا تبلیغ آزمایشی باز شود.', nearWin: true, adDueAfterWin: true },
   { id: 'two-star-win', level: 87, title: 'برد با دو ستاره', description: '«راهنما» را بزن تا دو ستاره روشن و جای ستارهٔ سوم خاموش بماند.', nearWin: true, pastThreeStarTime: true },
   { id: 'tutorial', level: 1, title: 'آموزش ابتدایی', description: 'ریل‌گذاری، برگشت، ازنو و شروع دوباره' },
