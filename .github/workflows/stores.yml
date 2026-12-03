@@ -1,4 +1,4 @@
-name: Send approved Choo Choo Pop 1.11.2 to stores
+name: Send approved Choo Choo Pop 1.11.4 to stores
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: approved-choo-choo-pop-1-11-2
+  group: approved-choo-choo-pop-1-11-4
   cancel-in-progress: false
 
 jobs:
@@ -20,10 +20,12 @@ jobs:
         include:
           - store: bazaar
             script: pishkhan-release.mjs
-            digest: eaa0ccf57bb17d5ea6b817ab115884f5577677073b67c25f293884f05f82ff58
+            changelog: store-release-notes-bazaar.json
+            digest: bb4f77fcd53b6711cbd01a43f106bcb9f26805390aa66505b35944016d04b4c1
           - store: myket
             script: myket-release.mjs
-            digest: a36a3762d34aca0bf81681e7430cb279501219374b59c527471043ab8a0aa170
+            changelog: store-release-notes.json
+            digest: 648e598ae3be1714d7e2b455c591e69f3ff221b74ee0f10b10489724d7cd8b90
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,16 +39,17 @@ jobs:
           STORE: ${{ matrix.store }}
           EXPECTED_SHA256: ${{ matrix.digest }}
         run: |
-          apk="choochoopop-v1.11.2-$STORE.apk"
-          gh release download v1.11.2 --repo "$GITHUB_REPOSITORY" --pattern "$apk"
+          apk="choochoopop-v1.11.4-$STORE.apk"
+          gh release download v1.11.4 --repo "$GITHUB_REPOSITORY" --pattern "$apk"
           printf '%s  %s\n' "$EXPECTED_SHA256" "$apk" | sha256sum --check
       - name: Submit for public review with automatic publication
         env:
           STORE: ${{ matrix.store }}
           SUBMISSION_SCRIPT: ${{ matrix.script }}
+          CHANGELOG: ${{ matrix.changelog }}
           BAZAAR_PISHKHAN_TOKEN: ${{ matrix.store == 'bazaar' && secrets.BAZAAR_PISHKHAN_TOKEN || '' }}
           MYKET_ACCESS_TOKEN: ${{ matrix.store == 'myket' && secrets.MYKET_ACCESS_TOKEN || '' }}
           BAZAAR_CHANNEL: public
           BAZAAR_AUTO_PUBLISH: 'true'
           MYKET_AUTO_PUBLISH: 'true'
-        run: node "scripts/$SUBMISSION_SCRIPT" "choochoopop-v1.11.2-$STORE.apk" --version 1.11.2 --code 1011002 --changelog store-release-notes.json
+        run: node "scripts/$SUBMISSION_SCRIPT" "choochoopop-v1.11.4-$STORE.apk" --version 1.11.4 --code 1011004 --changelog "$CHANGELOG"
