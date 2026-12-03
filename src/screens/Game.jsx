@@ -15,7 +15,7 @@ import { spendDemoHint } from '../store.js';
 import { getLevel, levelCount } from '../game/levels.js';
 import { stageOfLevel, indexInStage } from '../game/stages.js';
 import { CONSOLE_FINISH } from '../game/consoleTheme.js';
-import { startPaths, evaluate, applyHint, peekSegment } from '../game/logic.js';
+import { startPaths, evaluate, hasIncreasedClueOverflow, applyHint, peekSegment } from '../game/logic.js';
 import { boardSignature, freshBoard, restoreDraft, pushBoard, undoBoard, redoBoard } from '../game/boardState.js';
 import { timeTargets, timedStars, formatTime } from '../game/timing.js';
 import { usePlayTimer } from '../game/usePlayTimer.js';
@@ -95,7 +95,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   const tutorial = isTutorial(level);
   const railMotion = useRef(0);
   const reactionTimeout = useRef();
-  const [railReaction, setRailReaction] = useState(0);
+  const [railReaction, setRailReaction] = useState(null);
   useEffect(() => () => clearTimeout(reactionTimeout.current), []);
 
   useEffect(() => {
@@ -166,21 +166,31 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const install = useCallback(h => {
+  const install = useCallback((h, railAction) => {
+    const previousPaths = historyRef.current.present.paths;
+    const nextPaths = h.present.paths;
+    if (nextPaths !== previousPaths) {
+      const mistake = railAction && hasIncreasedClueOverflow(level, previousPaths, nextPaths);
+      const placed = railAction === 'place' && nextPaths.flat().length > previousPaths.flat().length;
+
+      clearTimeout(reactionTimeout.current);
+      if (mistake || placed) {
+        setRailReaction({ id: ++railMotion.current, mistake });
+        reactionTimeout.current = setTimeout(() => setRailReaction(null), mistake ? 540 : 360);
+      } else {
+        setRailReaction(null);
+      }
+    }
+
     historyRef.current = h;
-    pathRef.current = h.present.paths;
+    pathRef.current = nextPaths;
     setHistory(h);
-  }, []);
+  }, [level]);
   const commit = useCallback((next, nextNotes = historyRef.current.present.notes) => {
     const previous = historyRef.current;
     const changed = pushBoard(previous, { paths: next, notes: nextNotes });
     if (changed !== previous) attempt.moves++;
-    if (next.flat().length > previous.present.paths.flat().length) {
-      setRailReaction(++railMotion.current);
-      clearTimeout(reactionTimeout.current);
-      reactionTimeout.current = setTimeout(() => setRailReaction(0), 360);
-    }
-    install(changed);
+    install(changed, 'place');
   }, [install]);
   useEffect(() => {
     if (phase === 'won' || phase === 'next') { clearDraft(levelNo); return; }
@@ -265,9 +275,9 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
     if (!playing) return;
     sfx.undo();
     if (historyRef.current.past.length) attempt.undos++;
-    install(undoBoard(historyRef.current));
+    install(undoBoard(historyRef.current), 'history');
   };
-  const redo = () => { if (playing) { sfx.click(); install(redoBoard(historyRef.current)); } };
+  const redo = () => { if (playing) { sfx.click(); install(redoBoard(historyRef.current), 'history'); } };
   const restart = () => {
     if (!playing) return;
     sfx.click();
@@ -419,7 +429,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
             <img className="console-exit-icon" src={CONSOLE_ART + 'exit-sign.png'} alt="" draggable="false" />
           </ConsoleButton>
           <ConsolePanda elapsedMs={timer.elapsedMs} targets={targets} frozen={timer.freezeRemainingMs > 0} railReaction={railReaction} solved={result.solved} />
-          <ConsoleClock elapsedMs={timer.elapsedMs} targets={targets} frozen={timer.freezeRemainingMs > 0} idle={!timed} />
+          <ConsoleClock elapsedMs={timer.elapsedMs} targets={targets} frozen={timer.freezeRemainingMs > 0} locked={!timed} />
         </div>
       </header>
 

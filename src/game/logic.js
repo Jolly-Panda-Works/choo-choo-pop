@@ -81,6 +81,15 @@ export function countLines(level, paths) {
   return { rows, cols };
 }
 
+export function hasIncreasedClueOverflow(level, previousPaths, nextPaths) {
+  const before = countLines(level, previousPaths);
+  const after = countLines(level, nextPaths);
+  const increased = (counts, previous, clues) =>
+    counts.some((count, i) => count > Math.max(previous[i], clues[i]));
+  return increased(after.rows, before.rows, level.rowClues)
+    || increased(after.cols, before.cols, level.colClues);
+}
+
 export function evaluate(level, paths) {
   const counts = countLines(level, paths);
   const laneDone = paths.map((p, i) => p[p.length - 1] === laneExitIdx(level, i));

@@ -33,13 +33,14 @@ export function ConsoleButton({ part, className = '', children, onClick, ...prop
 
 export function ConsolePanda({ elapsedMs, targets, frozen, railReaction, solved }) {
   const face = timerPandaFace(elapsedMs, targets, frozen);
-  const reacts = Boolean(railReaction) && !frozen;
-  const expression = solved || reacts ? 0 : face;
+  const mistake = !solved && railReaction?.mistake;
+  const cheers = solved || (railReaction && !mistake && !frozen);
+  const expression = cheers ? 0 : mistake && !frozen ? 3 : face;
   return (
     <div className="console-panda" aria-hidden="true">
       <img
-        key={solved ? 'solved' : reacts ? `rail-${railReaction}` : 'resting'}
-        className={solved || reacts ? 'console-panda-reacts' : undefined}
+        key={solved ? 'solved' : railReaction?.id ?? 'resting'}
+        className={cheers ? 'console-panda-reacts' : mistake ? 'console-panda-mistake' : undefined}
         src={CONSOLE_ART + `panda-${PANDA_EXPRESSIONS[expression]}.png`}
         alt=""
         draggable="false"
@@ -48,8 +49,16 @@ export function ConsolePanda({ elapsedMs, targets, frozen, railReaction, solved 
   );
 }
 
-export function ConsoleClock({ elapsedMs, targets, frozen = false, idle = false }) {
+export function ConsoleClock({ elapsedMs, targets, frozen = false, locked = false }) {
   const t = useT();
+  if (locked) {
+    return (
+      <div className="console-clock">
+        <img src={CONSOLE_ART + 'dial-locked.png'} alt={t('timerLocked')} draggable="false" />
+      </div>
+    );
+  }
+
   const remaining = timerFill(elapsedMs, targets);
   const start = 225;
   const sweep = 270;
@@ -58,10 +67,9 @@ export function ConsoleClock({ elapsedMs, targets, frozen = false, idle = false 
   return (
     <div
       className={`console-clock${frozen ? ' console-clock-frozen' : ''}`}
-      role={idle ? undefined : 'progressbar'}
-      aria-hidden={idle || undefined}
-      aria-label={idle ? undefined : t('timeStars')}
-      aria-valuenow={idle ? undefined : Math.round(remaining * 100)}
+      role="progressbar"
+      aria-label={t('timeStars')}
+      aria-valuenow={Math.round(remaining * 100)}
       aria-valuetext={frozen ? t('pw_freeze') : undefined}
     >
       <img className="clock-face clock-face-normal" src={CONSOLE_ART + 'dial.png'} alt="" draggable="false" />
