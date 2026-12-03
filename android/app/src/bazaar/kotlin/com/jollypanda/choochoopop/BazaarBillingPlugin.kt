@@ -71,8 +71,11 @@ class BazaarBillingPlugin : Plugin() {
                 payment = p
                 connection = p.connect {
                     connectionSucceed { call.resolve() }
-                    connectionFailed { t -> call.reject(t.message ?: "Bazaar connection failed") }
-                    disconnected { payment = null }
+                    connectionFailed { t ->
+                        if (payment === p) payment = null
+                        call.reject(t.message ?: "Bazaar connection failed")
+                    }
+                    disconnected { if (payment === p) payment = null }
                 }
             } catch (e: Exception) {
                 call.reject(e.message ?: "Bazaar connection failed")
@@ -92,7 +95,7 @@ class BazaarBillingPlugin : Plugin() {
 
     @PluginMethod
     fun getSkuDetails(call: PluginCall) {
-        val p = payment ?: return call.reject("Not connected to Bazaar")
+        val p = payment ?: return call.reject("Not connected to Bazaar", "NOT_CONNECTED")
         val ids = call.getArray("productIds")?.toList<String>() ?: return call.reject("productIds is missing")
         p.getInAppSkuDetails(ids) {
             getSkuDetailsSucceed { list ->
@@ -112,10 +115,10 @@ class BazaarBillingPlugin : Plugin() {
 
     @PluginMethod
     fun purchase(call: PluginCall) {
-        val p = payment ?: return call.reject("Not connected to Bazaar")
         val productId = call.getString("productId") ?: return call.reject("productId is missing")
         val request = PurchaseRequest(productId = productId, payload = call.getString("payload"))
         activity.runOnUiThread {
+            val p = payment ?: return@runOnUiThread call.reject("Not connected to Bazaar", "NOT_CONNECTED")
             p.purchaseProduct(registry = activity.activityResultRegistry, request = request) {
                 failedToBeginFlow { t -> call.reject(t.message ?: "Could not open Bazaar") }
                 purchaseSucceed { entity -> call.resolve(purchaseJson(entity)) }
@@ -127,7 +130,7 @@ class BazaarBillingPlugin : Plugin() {
 
     @PluginMethod
     fun consume(call: PluginCall) {
-        val p = payment ?: return call.reject("Not connected to Bazaar")
+        val p = payment ?: return call.reject("Not connected to Bazaar", "NOT_CONNECTED")
         val token = call.getString("purchaseToken") ?: return call.reject("purchaseToken is missing")
         p.consumeProduct(token) {
             consumeSucceed { call.resolve() }
@@ -138,7 +141,7 @@ class BazaarBillingPlugin : Plugin() {
     /** Purchases Bazaar still lists as owned: unconsumed coin packs (grant was interrupted) and non-consumables. */
     @PluginMethod
     fun getPurchased(call: PluginCall) {
-        val p = payment ?: return call.reject("Not connected to Bazaar")
+        val p = payment ?: return call.reject("Not connected to Bazaar", "NOT_CONNECTED")
         p.getPurchasedProducts {
             queryFailed { t -> call.reject(t.message ?: "Query failed") }
             querySucceed { list ->

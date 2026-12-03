@@ -21,20 +21,29 @@ const CONSUMABLE = new Set(COIN_PACKS.map((p) => p.id));
 
 export const bazaarSupported = () => Capacitor.getPlatform() === 'android' && !!RSA_KEY;
 
-let connecting = null;
-let connected = false;
-// (re)connect on demand: Bazaar may not be installed / may be updating; every call just tries again.
+let connection = null;
 function ensure() {
-  if (connected) return Promise.resolve();
-  if (!connecting)
-    connecting = Bazaar.connect({ rsaPublicKey: RSA_KEY })
-      .then(() => {
-        connected = true;
-      })
-      .finally(() => {
-        connecting = null;
-      });
-  return connecting;
+  if (!connection) {
+    connection = Bazaar.connect({ rsaPublicKey: RSA_KEY }).catch((error) => {
+      connection = null;
+      throw error;
+    });
+  }
+  return connection;
+}
+
+async function withBillingConnection(run) {
+  const previous = ensure();
+  await previous;
+  try {
+    return await run();
+  } catch (error) {
+    // This code is only returned before the native operation starts.
+    if (error?.code !== 'NOT_CONNECTED') throw error;
+    if (connection === previous) connection = null;
+    await ensure();
+    return run();
+  }
 }
 
 export const bazaarProvider = {
@@ -42,16 +51,14 @@ export const bazaarProvider = {
 
   /** { productId: "۲۰٬۰۰۰ تومان" } - Bazaar already returns the localized price text. */
   async getPrices() {
-    await ensure();
-    const { list } = await Bazaar.getSkuDetails({ productIds: BAZAAR_PRODUCTS });
+    const { list } = await withBillingConnection(() => Bazaar.getSkuDetails({ productIds: BAZAAR_PRODUCTS }));
     return Object.fromEntries((list || []).map((d) => [d.productId, d.price]));
   },
 
   /** Opens Bazaar's pay screen. Resolves { token } when paid, false when the player cancelled. */
   async purchase(productId) {
-    await ensure();
     try {
-      const r = await Bazaar.purchase({ productId });
+      const r = await withBillingConnection(() => Bazaar.purchase({ productId }));
       return { token: r.purchaseToken };
     } catch (e) {
       if (e?.code === 'CANCELLED') return false;
@@ -62,21 +69,18 @@ export const bazaarProvider = {
   /** Called by billing.js after the goods were granted: makes a consumable buyable again. */
   async finish(productId, token) {
     if (!token || !CONSUMABLE.has(productId)) return;
-    await ensure();
-    await Bazaar.consume({ purchaseToken: token });
+    await withBillingConnection(() => Bazaar.consume({ purchaseToken: token }));
   },
 
   /** Non-consumables the player owns (restore purchases). */
   async restore() {
-    await ensure();
-    const { list } = await Bazaar.getPurchased();
+    const { list } = await withBillingConnection(() => Bazaar.getPurchased());
     return (list || []).map((p) => p.productId).filter((id) => !CONSUMABLE.has(id));
   },
 
   /** Paid but never granted/consumed (app killed mid-purchase): [{ productId, token }]. */
   async pending() {
-    await ensure();
-    const { list } = await Bazaar.getPurchased();
+    const { list } = await withBillingConnection(() => Bazaar.getPurchased());
     return (list || []).filter((p) => CONSUMABLE.has(p.productId)).map((p) => ({ productId: p.productId, token: p.purchaseToken }));
   },
 };
