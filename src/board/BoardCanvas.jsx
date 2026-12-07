@@ -7,6 +7,7 @@ import { buildRoute, sampleRoute, trainTravel } from './route.js';
 import { peekMotion, peekPieceOpacity } from './peek.js';
 import { getSprites, getTrainSet, getRailSet, getPeekRailSet } from './sprites.js';
 import { drawGateArt, LANE_PAINT } from './gateArt.js';
+import { getVisualQuality, reduceVisualQuality } from './visualQuality.js';
 
 // Strict top-down 2D board drawn on a canvas with the PNG sprites from art/.
 // World units: 1 = one cell, x = east, y = south, origin = board centre.
@@ -138,13 +139,13 @@ function drawFinger(g, x, y, scale, pressed) {
   g.restore();
 }
 
-function drawScenery(g, img, x, y, width, vertical = false) {
+function drawScenery(g, img, x, y, width, vertical = false, shadows = true) {
   const height = width * img.height / img.width;
   g.save();
   g.translate(x, y);
   if (vertical) g.rotate(Math.PI / 2);
   g.shadowColor = '#163f3070';
-  g.shadowBlur = width * 0.045;
+  g.shadowBlur = shadows ? width * 0.045 : 0;
   g.shadowOffsetY = width * 0.025;
   g.drawImage(img, -width / 2, -height / 2, width, height);
   g.restore();
@@ -154,6 +155,7 @@ function draw(R, now) {
   const { g, W, H, level, lay } = R;
   const sp = getSprites();
   if (!g || !sp || !level || !lay) return;
+  const effects = R.quality.effects && !R.reduceMotion;
   const { S, ox, oy } = lay;
   const { rows, cols } = level;
   g.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
@@ -214,7 +216,7 @@ function draw(R, now) {
   }
   g.save();
   g.shadowColor = 'rgba(10,70,90,0.38)';
-  g.shadowBlur = S * 0.22;
+  g.shadowBlur = effects ? S * 0.22 : 0;
   g.shadowOffsetY = S * 0.1;
   g.beginPath();
   g.roundRect(bx, by, bw, bh, S * 0.2);
@@ -275,11 +277,11 @@ function draw(R, now) {
     const x = px((bi % cols) - cols / 2 + 0.5);
     const y = py(Math.floor(bi / cols) - rows / 2 + 0.5);
     if (R.consoleFinish && gateRocks.has(bi)) {
-      drawScenery(g, sp.gateRock, x, y, S * 1.07);
+      drawScenery(g, sp.gateRock, x, y, S * 1.07, false, effects);
     } else {
       g.fillStyle = 'rgba(40,110,50,0.55)';
       g.fillRect(x - S / 2, y - S / 2, S + 0.6, S + 0.6);
-      drawScenery(g, sp.boardCanopy, x, y, S * 0.74);
+      drawScenery(g, sp.boardCanopy, x, y, S * 0.74, false, effects);
     }
   }
   // soft grid lines
@@ -303,7 +305,7 @@ function draw(R, now) {
     const br = Math.floor(b / cols), bc = b % cols;
     const x = px((ac + bc) / 2 - cols / 2 + 0.5);
     const y = py((ar + br) / 2 - rows / 2 + 0.5);
-    drawScenery(g, sp.boardWall, x, y, S * 0.98, ar === br);
+    drawScenery(g, sp.boardWall, x, y, S * 0.98, ar === br, effects);
   }
   const rails = getRailSet(R.railSkin);
   const fixedCells = new Set(level.fixed.map(({ cell }) => cell));
@@ -336,10 +338,10 @@ function draw(R, now) {
     path.forEach((cell, i) => {
       seen.add(cell);
       if (!R.appear.has(cell)) R.appear.set(cell, now);
-      const age = R.reduceMotion ? 1 : Math.min(1, (now - R.appear.get(cell)) / RAIL_SNAP_MS);
+      const age = effects ? Math.min(1, (now - R.appear.get(cell)) / RAIL_SNAP_MS) : 1;
       const cx = px((cell % cols) - cols / 2 + 0.5);
       const cy = py(Math.floor(cell / cols) - rows / 2 + 0.5);
-      drawMotion(g, sp.motion, 0, age, cx, cy, S * 1.14);
+      if (effects) drawMotion(g, sp.motion, 0, age, cx, cy, S * 1.14);
       // The fixed piece already shows both connections, even when it is the open end of a path.
       if (fixedCells.has(cell)) return;
       const bounce = 1 - 0.38 * (1 - age) ** 3 + 0.14 * Math.sin(Math.PI * age) * (1 - age);
@@ -352,11 +354,11 @@ function draw(R, now) {
 
   // --- power-up "peek": lay out translucent copies of the suggested rail pieces.
   if (R.peekPieces) {
-    const { reveal, opacity } = peekMotion(R.peekUntil - now, R.peekPieces.length - 1, R.reduceMotion);
+    const { reveal, opacity } = peekMotion(R.peekUntil - now, R.peekPieces.length - 1, !effects);
     const preview = getPeekRailSet();
     g.save();
     g.shadowColor = '#ffe088aa';
-    g.shadowBlur = S * 0.14;
+    g.shadowBlur = effects ? S * 0.14 : 0;
     R.peekPieces.forEach(({ cell, kind, k }, i) => {
       g.globalAlpha = 0.68 * opacity * peekPieceOpacity(reveal, i, R.peekPieces.length);
       drawTile(g, preview[kind], px(cell % cols - cols / 2 + 0.5), py(Math.floor(cell / cols) - rows / 2 + 0.5), S + 0.5, k);
@@ -368,7 +370,7 @@ function draw(R, now) {
   const drawClue = (n, state, wx, wy, signalAt, column) => {
     const x = px(wx);
     const y = py(wy);
-    const age = signalAt == null || R.reduceMotion ? 1 : Math.min(1, (now - signalAt) / CLUE_PULSE_MS);
+    const age = signalAt == null || !effects ? 1 : Math.min(1, (now - signalAt) / CLUE_PULSE_MS);
     if (R.consoleFinish) {
       const length = S * 0.97;
       const depth = S * (column ? TOP_READOUT_HEIGHT : SIDE_READOUT_WIDTH);
@@ -398,7 +400,7 @@ function draw(R, now) {
     const img = sp[st.btn];
     const w = rad * 2 * 1.36; // the sprite includes its white rim and base plate
     const h = w * (370 / 380);
-    drawMotion(g, sp.motion, 1, age, x, y, S * 1.13);
+    if (effects) drawMotion(g, sp.motion, 1, age, x, y, S * 1.13);
     g.drawImage(img, x - w / 2, y - h * 0.46, w, h);
     g.font = boardFont(S * 0.4);
     g.textAlign = 'center';
@@ -443,7 +445,7 @@ function draw(R, now) {
     g.rotate(angle + sway);
     g.scale(1 + sway * 0.65, 1 - sway * 0.65);
     g.shadowColor = 'rgba(30,20,10,0.3)';
-    g.shadowBlur = S * 0.1;
+    g.shadowBlur = effects ? S * 0.1 : 0;
     g.shadowOffsetY = S * 0.04;
     g.drawImage(img, -(t.x + t.w / 2) * k, -(t.y + t.h / 2) * k, img.width * k, img.height * k);
     g.restore();
@@ -456,7 +458,7 @@ function draw(R, now) {
     for (let li = 0; li < level.lanes.length; li++) {
       const { cx, cy, vx, vy } = gates[li * 2];
       const elapsed = intro ? now - intro.start - li * INTRO_STAGGER_MS : Infinity;
-      const motion = !R.reduceMotion && intro && !intro.short;
+      const motion = effects && intro && !intro.short;
       const settle = Math.min(1, Math.max(0, elapsed / 350));
       const offset = PARKED - (motion ? 0.22 * (1 - settle) ** 3 : 0);
       const x = cx - vx * S * offset;
@@ -466,7 +468,7 @@ function draw(R, now) {
       const puffAt = motion ? 145 : 0;
       if (intro && !intro.puffed[li] && elapsed >= puffAt) {
         intro.puffed[li] = true;
-        if (!R.reduceMotion) R.puffs.push({ x: (x - ox) / S - vx * 0.2, y: (y - oy) / S - vy * 0.2, angle, born: now, size: 0.74 });
+        if (effects) R.puffs.push({ x: (x - ox) / S - vx * 0.2, y: (y - oy) / S - vy * 0.2, angle, born: now, size: 0.74 });
         if (li === 0) sfx.ready();
       }
     }
@@ -478,7 +480,7 @@ function draw(R, now) {
     const set = getTrainSet(R.skin);
     const seconds = Math.max(0, (now - R.runStart) / 1000);
     let allGone = true;
-    if (R.stationMotion && !R.reduceMotion) {
+    if (R.stationMotion && effects) {
       R.routes.forEach((rt) => drawArrivalLight(g, rt, lay, seconds, rt.runSeconds));
     }
     R.routes.forEach((rt, li) => {
@@ -487,12 +489,12 @@ function draw(R, now) {
       if (traveled >= distance) return;
       const d = start + traveled;
       allGone = false;
-      if (!R.reduceMotion && now - (R.lastPuff[li] ?? -Infinity) > 120 && d > rt.gateIn && d < rt.gateOut) {
+      if (effects && now - (R.lastPuff[li] ?? -Infinity) > (R.quality.name === 'balanced' ? 240 : 120) && d > rt.gateIn && d < rt.gateOut) {
         const head = sampleRoute(rt, d);
         R.lastPuff[li] = now;
         R.puffs.push({ x: head.x + Math.cos(head.ang) * 0.2, y: head.z + Math.sin(head.ang) * 0.2, angle: head.ang, born: now, size: 0.86 });
       }
-      if (!R.reduceMotion && !R.arrivals[li] && d >= rt.gateOut) {
+      if (effects && !R.arrivals[li] && d >= rt.gateOut) {
         R.arrivals[li] = true;
         const exit = gates[li * 2 + 1];
         R.puffs.push({ x: (exit.cx - ox) / S, y: (exit.cy - oy) / S, angle: Math.atan2(exit.vy, exit.vx), born: now, size: 1.14 });
@@ -506,7 +508,7 @@ function draw(R, now) {
         g.save();
         if (dd < rt.gateIn + CAR_LEN) clipInside(gates[li * 2]);
         if (dd > rt.gateOut - CAR_LEN) clipInside(gates[li * 2 + 1]);
-        const sway = R.reduceMotion ? 0 : Math.sin(seconds * 22 - i * 0.9) * (i === 0 ? 0.022 : 0.036);
+        const sway = effects ? Math.sin(seconds * 22 - i * 0.9) * (i === 0 ? 0.022 : 0.036) : 0;
         drawCar(img, t, px(s.x), py(s.z), s.ang, sway);
         g.restore();
       }
@@ -646,7 +648,7 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
       r.done = false;
     }
     r.phase = phase;
-    r.dirty = true;
+    r.invalidate?.();
   }, [level, paths, evalResult, phase, coach, skin, railSkin, ground, consoleFinish, reserveBottom, peekUntil, peekTrail, notes, stationMotion, introAttempt, shortIntro]);
 
   useEffect(() => {
@@ -665,18 +667,36 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     const wrap = wrapRef.current;
     const r = R.current;
     r.g = cv.getContext('2d');
+    r.quality = getVisualQuality();
     if (import.meta.env.DEV) window.__board = r; // dev/test hook
+    const app = wrap.closest('.app');
+    let active = true;
+    let raf = 0;
+    let nextDraw = 0;
+    let lastDraw = 0;
+    let pressure = 0;
+    const visible = () => !document.hidden && !app?.classList.contains('popup-open');
+    const schedule = () => {
+      if (active && !raf && visible()) raf = requestAnimationFrame(loop);
+    };
+    const invalidate = () => {
+      r.dirty = true;
+      schedule();
+    };
+    r.invalidate = invalidate;
     const resize = () => {
       const rect = wrap.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, r.quality.pixelRatio);
       r.W = Math.max(1, rect.width);
       r.H = Math.max(1, rect.height);
       r.dpr = dpr;
-      cv.width = Math.round(r.W * dpr);
-      cv.height = Math.round(r.H * dpr);
+      const width = Math.round(r.W * dpr);
+      const height = Math.round(r.H * dpr);
+      if (cv.width !== width) cv.width = width;
+      if (cv.height !== height) cv.height = height;
       const lv = cbRef.current.level;
       r.lay = layoutFor(lv, r.W, r.H, cbRef.current.reserveBottom, cbRef.current.consoleFinish);
-      r.dirty = true;
+      invalidate();
     };
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
@@ -684,34 +704,60 @@ export default function BoardCanvas({ level, paths, pathRef, peekUntil = 0, peek
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const syncMotion = () => {
       r.reduceMotion = motion.matches;
-      r.dirty = true;
       if (r.reduceMotion) r.puffs = [];
+      invalidate();
     };
     syncMotion();
     motion.addEventListener('change', syncMotion);
     r.ready = true;
-    let raf;
-    const app = wrap.closest('.app');
-    const loop = (t) => {
-      raf = requestAnimationFrame(loop);
-      if (app.classList.contains('popup-open')) return; // the board is hidden behind a popup
+    const animating = (t) =>
+      r.coach || r.peekPieces || (r.phase === 'play' && r.intro) || (r.phase === 'run' && !r.done)
+      || r.puffs.length > 0 || (r.quality.effects && !r.reduceMotion &&
+        ([...r.appear.values()].some(t0 => t - t0 < RAIL_SNAP_MS) ||
+          r.cluePulses.rows.some(t0 => t - t0 < CLUE_PULSE_MS) ||
+          r.cluePulses.cols.some(t0 => t - t0 < CLUE_PULSE_MS)));
+    function loop(t) {
+      raf = 0;
+      if (!visible()) return;
+      const interval = 1000 / r.quality.fps;
+      if (t + 1 < nextDraw) { schedule(); return; }
       if (r.peekPieces && t >= r.peekUntil) {
         r.peekPieces = null;
         r.dirty = true;
       }
-      const animating =
-        r.coach || r.peekPieces || r.intro || (r.phase === 'run' && !r.done) || r.puffs.length > 0 || (!r.reduceMotion &&
-          ([...r.appear.values()].some((t0) => t - t0 < RAIL_SNAP_MS) ||
-            r.cluePulses.rows.some((t0) => t - t0 < CLUE_PULSE_MS) ||
-            r.cluePulses.cols.some((t0) => t - t0 < CLUE_PULSE_MS)));
-      if (!r.dirty && !animating) return;
       r.dirty = false;
+      const started = performance.now();
       draw(r, t);
-    };
-    raf = requestAnimationFrame(loop);
+      const moving = animating(t);
+      const slow = performance.now() - started > interval * .72
+        || (moving && lastDraw && t - lastDraw > interval * 1.65 && t - lastDraw < 180);
+      if (r.quality.effects && (pressure = Math.max(0, pressure + (slow ? 1 : -1))) >= 8) {
+        r.quality = reduceVisualQuality(r.quality);
+        pressure = 0;
+        if (!r.quality.effects) r.puffs = [];
+        resize();
+      }
+      nextDraw = t - nextDraw >= interval ? t + interval : nextDraw + interval;
+      if (moving || r.dirty) {
+        lastDraw = t;
+        schedule();
+      } else {
+        lastDraw = 0;
+        nextDraw = 0;
+        pressure = 0;
+      }
+    }
+    const popupWatcher = app ? new MutationObserver(invalidate) : null;
+    popupWatcher?.observe(app, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('visibilitychange', invalidate);
+    document.fonts?.ready.then(invalidate);
     return () => {
+      active = false;
+      r.invalidate = null;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      popupWatcher?.disconnect();
+      document.removeEventListener('visibilitychange', invalidate);
       motion.removeEventListener('change', syncMotion);
     };
   }, []);

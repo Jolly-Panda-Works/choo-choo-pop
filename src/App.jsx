@@ -23,16 +23,15 @@ import AdHost from './ui/AdHost.jsx';
 import AdRewardPopup from './ui/AdRewardPopup.jsx';
 import StartPopup from './ui/StartPopup.jsx';
 import { Icon, IconDefs, CoinChip } from './ui/icons.jsx';
-import HomeScene from './ui/HomeScene.jsx';
 import CloudWipe, { CLOSE_MS, OPEN_MS } from './ui/CloudWipe.jsx';
 
 const STAGE_GROUNDS = [
-  'ground-meadow-v1.jpg',
-  'ground-lakeshore-v1.jpg',
-  'ground-hills-v1.jpg',
-  'ground-waterfall-v1.jpg',
-  'ground-moss-v1.jpg',
-  'ground-clover-v1.jpg',
+  'ground-meadow-v1.webp',
+  'ground-lakeshore-v1.webp',
+  'ground-hills-v1.webp',
+  'ground-waterfall-v1.webp',
+  'ground-moss-v1.webp',
+  'ground-clover-v1.webp',
 ];
 const POPUP_CLOSE_MS = 200; // the popleave animation in styles.css
 const COIN_LINK = new Set(['shop', 'missions', 'settings', 'custom']);
@@ -177,7 +176,6 @@ export default function App({ initialLevel } = {}) {
   return (
     <div className={'app on-' + screen.name + (overlay ? ' popup-open' : '') + (leaving ? ' popup-leaving' : '')}>
       <IconDefs />
-      {screen.name === 'story' && <HomeScene />}
       <div className="rotate-hint"><Icon name="repeat" /> {t('portraitOnly')}</div>
       {screen.name === 'home' && (
         <Home

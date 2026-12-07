@@ -388,30 +388,44 @@ html:lang(fa) .modal .win-title { font-family: 'Vazirmatn Variable', 'Noto Sans 
 .shop-toast { position: fixed; top: 70px; z-index: 30; }
 
 /* ---- story ---- */
+.app.on-story {
+  background: #fff0cb url('/choo-choo-pop-assets/art/story/ticket-background.webp') center / 100% 100% no-repeat;
+}
 .story { align-items: center; padding-top: calc(52px + env(safe-area-inset-top)); }
-.skip { position: absolute; top: 14px; inset-inline-end: 16px; z-index: 3; background: linear-gradient(#fff, #eef9fb); border: 3px solid #fff; border-radius: 999px; padding: 6px 16px; box-shadow: 0 4px 0 var(--plate); font-family: var(--font-display); font-weight: var(--fw-display); }
+.btn.big.skip {
+  --h: 38px; --cap: 19px;
+  position: absolute; top: max(16px, 2.8%); inset-inline-end: max(24px, 6%);
+  z-index: 3; font-size: 15px; white-space: nowrap;
+  --bi: url('/choo-choo-pop-assets/art/story/skip-red.webp'); --c: #902a24;
+}
 .comic { position: relative; flex: none; container-type: inline-size; width: min(100%, calc((100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 5 / 7), 480px); aspect-ratio: 5 / 7; margin: auto 0; cursor: pointer; }
-.sp { position: absolute; overflow: hidden; border: 3px solid #fff; border-radius: 16px; background: #bfe9f7; box-shadow: 0 5px 0 var(--plate), 0 8px 12px rgba(10, 80, 95, 0.25); animation: sp-in 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.sp {
+  position: absolute; overflow: hidden; border-radius: 9px;
+  background: #fff2cf;
+  animation: sp-in 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
 .sp-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sp-sky { background: linear-gradient(#59c4f5, #c9eefb 70%, #e9f9fd); }
 .sp-dusk { background: linear-gradient(#ffd98a, #ffb9a8); }
 .sp-grass { background-size: 34cqw; background-color: #7ed957; }
 .sp-item { position: absolute; display: block; height: auto; pointer-events: none; }
 .sp-num { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#fff29a, var(--yellow)); border: 3px solid #fff; color: #8a4b12; font-family: var(--font-display); font-weight: var(--fw-display); font-size: 7cqw; box-shadow: 0 3px 0 rgba(138, 75, 18, 0.45); }
-.sp-text { position: absolute; z-index: 1; font-size: 3.7cqw; line-height: 1.35; text-align: center; color: #17405c; font-weight: 700; }
-.sp-cap { border: 2.4cqw solid transparent; padding: 0.6cqw 1.6cqw; border-image: url('/choo-choo-pop-assets/art/story/frame-cap.webp') 90 fill / 2.8cqw stretch; }
-.sp-say, .sp-shock {
+.sp-text {
   --speech-fill: #fff9eb;
   --speech-outline: #233344;
+  position: absolute;
+  z-index: 1;
   padding: 1.5cqw 2cqw;
   border: 1.5px solid var(--speech-outline);
   border-radius: 4cqw;
   background: var(--speech-fill);
   font-size: 3.4cqw;
   line-height: 1.3;
+  text-align: center;
+  color: #17405c;
+  font-weight: 700;
 }
-.sp-shock { --speech-fill: #fff1d2; font-size: 4.3cqw; }
-.sp-say::after, .sp-shock::after {
+.sp-text:is(.tail-down, .tail-up, .tail-left, .tail-right)::after {
   content: '';
   position: absolute;
   width: 2.6cqw;
@@ -1209,18 +1223,18 @@ html, body, #root { width: 100%; }
 .bubble.panda-bubble span {
   display: flex; align-items: center; justify-content: center; flex: 1; min-height: 104px;
   padding: 18px 24px 26px; text-align: center; color: #254b70;
-  background: url('/choo-choo-pop-assets/art/ui/story-speech-bubble.png') center / 100% 100% no-repeat;
+  background: center / 100% 100% no-repeat;
   filter: drop-shadow(0 3px 2px #285c3433);
 }
 .game .toast {
-  background: url('/choo-choo-pop-assets/art/ui/story-speech-bubble.png') center / 100% 100% no-repeat;
+  background: center / 100% 100% no-repeat;
   color: #254b70; border-radius: 0; box-shadow: none;
   padding: 22px 30px 30px; line-height: 1.5; font-size: 15px;
   filter: drop-shadow(0 3px 2px #285c3433);
 }
 /* Generated guidance frame. */
 .bubble.panda-bubble span, .game .toast {
- background-image: url('/choo-choo-pop-assets/art/ui/guide-frame-v2.png');
+ background-image: url('/choo-choo-pop-assets/art/ui/guide-frame-v2.webp');
  padding: 20px 28px; color: #245265;
 }
 .bubble.panda-bubble span { min-height: 100px; }
@@ -1234,6 +1248,13 @@ html, body, #root { width: 100%; }
 @media (max-width: 380px) {
  .bubble.panda-bubble span, .game .toast { font-size: 13px; padding: 12px 24px; }
 }
+[data-visual-quality='low'] :is(.bob, .game-title .pop, .h5play, .start-play, .lesson-panda img, .fn.current, .fn-pin, .map-pin) {
+  animation: none;
+}
+[data-visual-quality='low'] :is(.panda, .cw-cloud, .lesson-panda img, .lesson-cloud, .console-panda img, .scene-tree) {
+  filter: none;
+}
+[data-visual-quality='low'] .station-burst { display: none; }
 .demo-ending { margin: auto; width: min(90%,480px); display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; padding: 24px; }
 .demo-ending h1 { font-family: var(--font-display); color: #fff; text-shadow: 0 2px 2px #245265; }
 .demo-ending p { color: #17405c; font-size: 18px; }

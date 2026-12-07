@@ -2,9 +2,9 @@
 
 Generated transparent PNG assets, integrated in `src/styles.css` and `src/game/story.js`.
 
-## guide-frame-v2.png
+## guide-frame-v2.webp
 
-Path: `public/choo-choo-pop-assets/art/ui/guide-frame-v2.png`
+Path: `public/choo-choo-pop-assets/art/ui/guide-frame-v2.webp`
 
 Prompt: Generate one empty UI dialogue frame sprite for Choo Choo Pop glossy cartoon train puzzle game. Wide horizontal pill 3:1 proportions, smooth rounded ivory center fully opaque and completely blank, plump turquoise rim with tiny warm gold outer lip, hand painted soft glossy highlights top left and subtle lower shadow, polished casual mobile game art. Thin simple border, large clean center 85% for readable text. No tail, no clouds, no spikes, no decorations, no characters, no text. Entire object centered tightly on transparent background.
 

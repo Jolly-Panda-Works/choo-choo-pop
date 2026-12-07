@@ -4,6 +4,7 @@
 //  - custom skins: dedicated PNG sets, with recolouring as a fallback.
 import { recolorToCanvas, tintToCanvas } from './recolor.js';
 import { TRAIN_SKINS, RAIL_SKINS, skinById } from '../game/skins.js';
+import { getVisualQuality } from './visualQuality.js';
 
 export const ART = `${import.meta.env.BASE_URL}choo-choo-pop-assets/art/`;
 
@@ -174,7 +175,9 @@ export async function loadLook(kind, id) {
 export function loadSprites() {
   if (!spritesPromise) {
     const artwork = Object.entries(FILES).map(([k, f]) => loadImage(ART + f).then((im) => [k, im]));
-    const motion = loadImage(ART + 'ui/railway-motion.png').then((im) => ['motion', im], () => ['motion', null]);
+    const motion = getVisualQuality().effects
+      ? loadImage(ART + 'ui/railway-motion.png').then((im) => ['motion', im], () => ['motion', null])
+      : ['motion', null];
     spritesPromise = Promise.all([...artwork, motion]).then(
       (pairs) => {
         const s = Object.fromEntries(pairs);

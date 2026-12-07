@@ -24,7 +24,7 @@ export default function Story({ onDone }) {
 
   return (
     <main className="screen story">
-      <button className="skip" onClick={onDone}>
+      <button className="btn big yellow skip" onClick={onDone}>
         {t('skip')}
       </button>
       <div className="comic" key={page} onClick={next}>

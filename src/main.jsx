@@ -6,11 +6,13 @@ import './styles.css';
 import './anim/ua.js';
 import { startPlatform } from './services/platform.jsx';
 import { loadSounds, setupMusic } from './audio.js';
+import { getVisualQuality } from './board/visualQuality.js';
 
 import { currentLang } from './store.js';
 import { startAnalytics, sessionVisibility } from './services/analytics.js';
 
 async function start() {
+  getVisualQuality();
   if (import.meta.env.DEV) document.documentElement.classList.add('local-console');
   startAnalytics(currentLang);
   document.addEventListener('visibilitychange', sessionVisibility);
