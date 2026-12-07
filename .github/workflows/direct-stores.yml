@@ -38,6 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STORE: ${{ matrix.store }}
         run: |
+          node -e 'const stores = require("./store-release-notes.json").stores; if (stores && !stores.includes(process.argv[1])) process.exit(1)' "$STORE" || exit 0
           node scripts/store-notes.mjs check "$RUNNER_TEMP/store-notes.json"
           test -s "$RUNNER_TEMP/store-notes.json"
           version=$(node -p "require('./package.json').version")
@@ -54,6 +55,7 @@ jobs:
           if grep -q '^application-debuggable' <<< "$metadata"; then exit 1; fi
           printf 'path=%s\nversion=%s\ncode=%s\n' "$apk" "$version" "$code" >> "$GITHUB_OUTPUT"
       - name: Submit for store review
+        if: steps.apk.outputs.path != ''
         env:
           APK: ${{ steps.apk.outputs.path }}
           VERSION: ${{ steps.apk.outputs.version }}

@@ -2,6 +2,7 @@
   "version": "1.11.7",
   "fa": "رفع باگ‌های جزئی",
   "en": "Minor bug fixes",
+  "stores": ["bazaar"],
   "sha256": {
     "bazaar": "e506603a857bc611ec7bd34863d4f9c1bf5e9c88c0c8b933c2920811c119ebc3",
     "myket": "eff14f1efa2f8823561fa3b73b2b260373a853ca6f413120e9ab4489352a5de8"
