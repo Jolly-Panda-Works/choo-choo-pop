@@ -1,6 +1,9 @@
 {
-  "$comment": "What's new in Cafe Bazaar and Myket for the next version (required: a build is published only when version matches package.json). Set version to the version being released (package.json) and write fa and en, on the Iranian-store branch. Emptied after each release.",
-  "version": "",
-  "fa": "",
-  "en": ""
+  "version": "1.11.7",
+  "fa": "رفع باگ‌های جزئی",
+  "en": "Minor bug fixes",
+  "sha256": {
+    "bazaar": "e506603a857bc611ec7bd34863d4f9c1bf5e9c88c0c8b933c2920811c119ebc3",
+    "myket": "eff14f1efa2f8823561fa3b73b2b260373a853ca6f413120e9ab4489352a5de8"
+  }
 }

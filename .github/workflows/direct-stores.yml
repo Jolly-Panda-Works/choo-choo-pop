@@ -1,0 +1,68 @@
+name: Send Android release directly to Iranian stores
+
+on:
+  push:
+    branches: [Iranian-store]
+    paths: [store-release-notes.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iranian-stores-direct
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    if: github.repository == 'Jolly-Panda-Works/choo-choo-pop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - store: bazaar
+            script: pishkhan-release.mjs
+          - store: myket
+            script: myket-release.mjs
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Validate release notes and verify the signed APK
+        id: apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STORE: ${{ matrix.store }}
+        run: |
+          node scripts/store-notes.mjs check "$RUNNER_TEMP/store-notes.json"
+          test -s "$RUNNER_TEMP/store-notes.json"
+          version=$(node -p "require('./package.json').version")
+          code=$(node --input-type=module -e 'import {versionCode} from "./scripts/version.mjs"; console.log(versionCode(process.argv[1]))' "$version")
+          test "$(gh release view --json tagName --jq .tagName)" = "v$version"
+          apk="choochoopop-v$version-$STORE.apk"
+          gh release download "v$version" --pattern "$apk"
+          digest=$(node -e 'const hash=require("./store-release-notes.json").sha256?.[process.argv[1]]; if(!/^[a-f0-9]{64}$/.test(hash)) process.exit(1); console.log(hash)' "$STORE")
+          printf '%s  %s\n' "$digest" "$apk" | sha256sum --check
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify "$apk"
+          metadata=$("$tools/aapt" dump badging "$apk")
+          grep -F "package: name='com.jollypanda.choochoopop' versionCode='$code' versionName='$version'" <<< "$metadata"
+          if grep -q '^application-debuggable' <<< "$metadata"; then exit 1; fi
+          printf 'path=%s\nversion=%s\ncode=%s\n' "$apk" "$version" "$code" >> "$GITHUB_OUTPUT"
+      - name: Submit for store review
+        env:
+          APK: ${{ steps.apk.outputs.path }}
+          VERSION: ${{ steps.apk.outputs.version }}
+          VERSION_CODE: ${{ steps.apk.outputs.code }}
+          SUBMISSION_SCRIPT: ${{ matrix.script }}
+          BAZAAR_PISHKHAN_TOKEN: ${{ matrix.store == 'bazaar' && secrets.BAZAAR_PISHKHAN_TOKEN || '' }}
+          MYKET_ACCESS_TOKEN: ${{ matrix.store == 'myket' && secrets.MYKET_ACCESS_TOKEN || '' }}
+          BAZAAR_CHANNEL: public
+          BAZAAR_AUTO_PUBLISH: ${{ vars.BAZAAR_AUTO_PUBLISH || 'false' }}
+          MYKET_AUTO_PUBLISH: ${{ vars.MYKET_AUTO_PUBLISH || 'false' }}
+          STORE_KEEP_DRAFTS: 'true'
+        run: node "scripts/$SUBMISSION_SCRIPT" "$APK" --version "$VERSION" --code "$VERSION_CODE" --changelog "$RUNNER_TEMP/store-notes.json"
