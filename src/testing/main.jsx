@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from '../App.jsx';
 import { loadSounds, setupMusic } from '../audio.js';
@@ -35,40 +34,16 @@ function TestMenu() {
 }
 
 function TestGame({ scenario }) {
-  const layout = useRef(null);
-  const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    const sync = () => setExpanded(document.fullscreenElement === layout.current);
-    document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
-  }, []);
-
-  const expand = () => {
-    setExpanded(true);
-    if (document.fullscreenEnabled) layout.current.requestFullscreen().catch(() => {});
-  };
-  const collapse = () => {
-    setExpanded(false);
-    if (document.fullscreenElement === layout.current) document.exitFullscreen().catch(() => {});
-  };
-
   return (
-    <div ref={layout} className={expanded ? 'test-layout test-expanded' : 'test-layout'}>
-      {!expanded && (
-        <header className="test-bar">
-          <a href="./test.html">فهرست تست</a>
-          <span>{scenario.title}</span>
-          <a href={`?scenario=${scenario.id}`}>شروع دوباره</a>
-          <button type="button" onClick={expand}>تمام‌صفحه</button>
-        </header>
-      )}
+    <div className="test-layout">
+      <header className="test-bar">
+        <a href="./test.html">فهرست تست</a>
+        <span>{scenario.title}</span>
+        <a href={`?scenario=${scenario.id}`}>شروع دوباره</a>
+      </header>
       <section className="test-game-frame" aria-label="بازی آزمایشی">
         <App initialLevel={scenario.level} />
       </section>
-      {expanded && (
-        <button type="button" className="test-collapse" onClick={collapse} aria-label="خروج از تمام‌صفحه">×</button>
-      )}
     </div>
   );
 }
@@ -78,6 +53,7 @@ if (import.meta.env.DEV) {
   const scenario = testScenarios.find((item) => item.id === id);
   const root = createRoot(document.getElementById('root'));
   if (scenario) {
+    document.documentElement.classList.add('local-console');
     update(testProgress(scenario));
     loadSounds();
     setupMusic();

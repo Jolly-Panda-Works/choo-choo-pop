@@ -11,6 +11,7 @@ import { currentLang } from './store.js';
 import { startAnalytics, sessionVisibility } from './services/analytics.js';
 
 async function start() {
+  if (import.meta.env.DEV) document.documentElement.classList.add('local-console');
   startAnalytics(currentLang);
   document.addEventListener('visibilitychange', sessionVisibility);
   if (!IS_WEB_DEMO) startPlatform();

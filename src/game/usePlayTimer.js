@@ -9,7 +9,7 @@ export function usePlayTimer(active, initialMs, initialFreezeMs = 0) {
   useEffect(() => {
     const landscape = window.matchMedia('(orientation: landscape) and (max-height: 600px)');
     const sync = () => {
-      if (active && !landscape.matches && document.visibilityState !== 'hidden') clock.start(); else clock.stop();
+      if (active && (import.meta.env.DEV || !landscape.matches) && document.visibilityState !== 'hidden') clock.start(); else clock.stop();
       setElapsedMs(clock.read());
     };
     sync();
@@ -23,7 +23,7 @@ export function usePlayTimer(active, initialMs, initialFreezeMs = 0) {
     freeze: ms => { const ok=clock.freeze(ms); setElapsedMs(clock.read()); setFreezeRemainingMs(clock.remainingFreeze()); return ok; },
     readFreeze: () => clock.remainingFreeze(),
     stop: () => { const ms=clock.stop(); setElapsedMs(ms); return ms; },
-    reset: () => { clock.reset(); setFreezeRemainingMs(0); if(activeRef.current && !window.matchMedia('(orientation: landscape) and (max-height: 600px)').matches && document.visibilityState !== 'hidden') clock.start(); setElapsedMs(0); },
+    reset: () => { clock.reset(); setFreezeRemainingMs(0); if(activeRef.current && (import.meta.env.DEV || !window.matchMedia('(orientation: landscape) and (max-height: 600px)').matches) && document.visibilityState !== 'hidden') clock.start(); setElapsedMs(0); },
     read: () => clock.read(),
   };
 }

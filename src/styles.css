@@ -966,6 +966,7 @@ html, body, #root { width: 100%; }
   font-weight: var(--fw-display);
 }
 .game-hud-actions .power:disabled { opacity: 0.5; }
+.game-hud-actions .console-button.console-locked { opacity: 1; cursor: default; }
 .game-hud-actions .controls {
   gap: 2px;
   padding: 0;
@@ -1003,7 +1004,7 @@ html, body, #root { width: 100%; }
   width: min(22%, 22px);
   height: 72%;
 }
-.power-title { min-width: 0; line-height: 1; text-align: left; }
+.power-title { min-width: 0; line-height: 1; text-align: left; overflow-wrap: anywhere; }
 .game-hud-actions .power .badge {
   flex: none;
   padding: 2px 3px;
@@ -1016,6 +1017,10 @@ html, body, #root { width: 100%; }
   pointer-events: none;
 }
 .game-hud-actions .ctl .console-button-content > .badge { top: 0; inset-inline-end: 0; pointer-events: none; }
+@container (max-height: 97px) {
+  .game-hud-actions:has(.powers) .controls { width: min(100%, 440px, 260cqh); }
+  .game-hud-actions:has(.powers) .ctl { min-height: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .console-button .console-button-art, .console-button .console-button-content, .clock-face, .clock-needle { transition: none; }
   .console-panda-reacts, .console-panda-mistake { animation: none; }
@@ -1064,10 +1069,60 @@ html, body, #root { width: 100%; }
   .shop-product { grid-template-columns: 38px minmax(0,1fr) 52px; }
 }
 
-.intro-icon { display: flex; justify-content: center; align-items: center; }
-.intro-icon img { max-width: 100%; height: auto; object-fit: contain; }
-.intro-notes { display: flex; justify-content: center; gap: 20px; margin: 8px; }
-.intro-notes img { width: 36px; height: 36px; object-fit: contain; }
+.lesson-spotlight { position: absolute; inset: 0; z-index: 9; overflow: hidden; }
+.lesson-shade { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lesson-guide { position: absolute; inset: 0; pointer-events: none; }
+.lesson-panda {
+  position: absolute; z-index: 1; left: 1%; bottom: max(1%, calc(var(--lesson-target-clearance) - 18.5%)); width: 41%;
+}
+.lesson-panda img {
+  display: block; width: 100%; height: auto; transform-origin: 50% 88%;
+  filter: drop-shadow(0 5px 5px #07162870);
+  animation: lesson-panda-coaching 2.15s ease-in-out infinite;
+}
+@keyframes lesson-panda-coaching {
+  0%, 100% { transform: rotate(-2deg); }
+  45% { transform: translateY(-3%) rotate(2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-panda img { animation: none; }
+}
+.lesson-instructions {
+  position: absolute; bottom: max(19.5%, var(--lesson-target-clearance)); left: 44%; right: 3%;
+  padding: clamp(14px, 2.6dvh, 25px) 4% clamp(14px, 2.6dvh, 25px) 7%;
+  color: #234664;
+  text-align: center;
+}
+.lesson-guide-left .lesson-panda { left: auto; right: 1%; }
+.lesson-guide-left .lesson-instructions { left: 3%; right: 44%; padding-left: 4%; padding-right: 7%; }
+.lesson-guide-left .lesson-cloud { transform: scaleX(-1); }
+.lesson-guide.lesson-guide-above .lesson-panda {
+  top: var(--lesson-panda-y); left: var(--lesson-panda-x);
+  right: auto; bottom: auto; width: var(--lesson-panda-width);
+}
+.lesson-guide-above .lesson-panda img { animation: none; }
+.lesson-guide-above .lesson-instructions {
+  top: var(--lesson-mouth-y); bottom: auto;
+  left: calc(var(--lesson-panda-x) + var(--lesson-panda-width) + 7px); right: 3%;
+  padding-left: 5%; padding-right: 3%; transform: translateY(-62%);
+}
+.lesson-guide-left.lesson-guide-above .lesson-instructions {
+  left: 3%; right: calc(100% - var(--lesson-panda-x) + 7px);
+  padding-left: 3%; padding-right: 5%;
+}
+.lesson-spotlight-board .lesson-instructions { bottom: 5%; }
+.lesson-cloud {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  pointer-events: none; filter: drop-shadow(0 3px 4px #071d4355);
+}
+.lesson-copy { position: relative; }
+.lesson-instructions h3 { margin: 0 0 3px; color: #155679; font-size: clamp(15px, 3dvh, 23px); line-height: 1.25; }
+.lesson-instructions p { margin: 0; font-size: clamp(11px, 2.15dvh, 16px); line-height: 1.45; }
+.lesson-instructions .lesson-tap-hint { margin-top: 5px; color: #536871; font-size: clamp(10px, 1.9dvh, 14px); }
+.lesson-tap-target, .lesson-tap-target:disabled {
+  position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; touch-action: manipulation;
+}
+.lesson-tap-target:focus-visible { outline: 2px solid #ffd679; outline-offset: -3px; }
 .shop-category-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; padding: 3px 4px; color: #95600f; }
 .shop-category-header .shop-category-heading { margin: 0; }
 .shop-category-owned { font-size: 12px; white-space: nowrap; }
@@ -1140,18 +1195,8 @@ html, body, #root { width: 100%; }
  .demo-app .demo-level .stars img { width: 18px; }
 }
 /* Cream and gold tutorial panels match the game's shop and station artwork. */
-.modal.modal-tutorial { border-width: 24px; border-image: url('/choo-choo-pop-assets/art/ui/tutorial-frame-v1.png') 16% fill / 24px stretch; filter: drop-shadow(0 8px 10px #56371655); }
-.modal-tutorial .modal-body { background: none; border-radius: 0; padding: 8px 5px 12px; color: #79501e; }
-.modal.modal-tutorial h3 { color: #96580f; text-shadow: 0 1px 0 #fff5d2; }
-.modal-tutorial .goal { color: #694a29; }
-.modal.modal-tutorial .modal-panda { bottom: calc(100% + 10px); }
 .bubble.panda-bubble { background: none; border: 14px solid transparent; border-image: url('/choo-choo-pop-assets/art/ui/tutorial-frame-v1.png') 16% fill / 14px stretch; border-radius: 0; box-shadow: none; color: #694a29; padding: 2px 5px; filter: drop-shadow(0 3px 4px #5d492b33); }
 [dir='rtl'] .bubble.panda-bubble { padding: 2px 5px; }
-@media (max-height:650px) and (orientation:portrait) {
- .modal.modal-tutorial { border-width: 18px; border-image-width: 18px; }
- .modal-tutorial .modal-body { padding: 4px; }
-}
-.modal.modal-tutorial { background: #fff1d2; background-clip: border-box; border-radius: 28px; }
 .bubble.panda-bubble { background: #fff1d2; background-clip: border-box; border-radius: 22px; }
 /* In-play guidance uses the same illustrated speech bubble as the story scenes. */
 .bubble.panda-bubble {
@@ -1201,6 +1246,15 @@ html, body, #root { width: 100%; }
 .demo-social-done { color: #527c4a; font-size: 13px; }
 .modal-demo-hints .modal-body { max-height: min(70dvh,650px); overflow-y: auto; }
 .modal-demo-hints .goal { font-size: 15px; }
+
+@media (min-aspect-ratio: 3/4) {
+  html.local-console body { background: #091a31; }
+  .local-console #root { position: relative; width: min(100%, 56.25dvh); margin-inline: auto; overflow: hidden; }
+  .local-console .screen.game { width: 100%; }
+  .local-console .boot { position: absolute; }
+  .local-console #studio { inset-inline: max(0px, calc((100% - 56.25dvh) / 2)); }
+  .local-console .rotate-hint { display: none; }
+}
 .modal-demo-hints > .modal-panda { height: 110px !important; }
 .modal-demo-hints a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 @media(max-height:650px) { .modal-demo-hints.has-panda { margin-top: 80px; } .modal-demo-hints > .modal-panda { height: 80px !important; } }

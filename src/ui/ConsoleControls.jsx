@@ -6,17 +6,19 @@ import { useT } from '../i18n.js';
 export const CONSOLE_ART = ART + 'console/';
 const PANDA_EXPRESSIONS = ['happy', 'watchful', 'watchful', 'worried', 'worried', 'frozen'];
 
-export function ConsoleButton({ part, className = '', children, onClick, ...props }) {
+export function ConsoleButton({ part, className = '', children, onClick, locked = false, lessonPreview = false, disabled, ...props }) {
   const [clicked, setClicked] = useState(false);
   const release = useRef();
   const cap = part === 'exit' ? 'exit' : part === 'freeze' || part === 'peek' ? 'booster' : 'command';
+  const showLockedArt = locked && !lessonPreview;
   useEffect(() => () => clearTimeout(release.current), []);
 
   return (
     <button
       {...props}
       type="button"
-      className={`console-button ${className}${clicked ? ' console-clicked' : ''}`}
+      className={`console-button ${className}${locked ? ' console-locked' : clicked ? ' console-clicked' : ''}`}
+      disabled={locked || disabled}
       onClick={event => {
         setClicked(true);
         clearTimeout(release.current);
@@ -24,9 +26,11 @@ export function ConsoleButton({ part, className = '', children, onClick, ...prop
         onClick?.(event);
       }}
     >
-      <img className="console-button-art console-raised" src={CONSOLE_ART + cap + '-up.png'} alt="" draggable="false" />
-      <img className="console-button-art console-pressed" src={CONSOLE_ART + cap + '-down.png'} alt="" draggable="false" />
-      <span className="console-button-content">{children}</span>
+      <img className="console-button-art console-raised" src={CONSOLE_ART + cap + (showLockedArt ? '-locked.png' : '-up.png')} alt="" draggable="false" />
+      {!showLockedArt && <>
+        <img className="console-button-art console-pressed" src={CONSOLE_ART + cap + '-down.png'} alt="" draggable="false" />
+        <span className="console-button-content">{children}</span>
+      </>}
     </button>
   );
 }
@@ -53,7 +57,7 @@ export function ConsoleClock({ elapsedMs, targets, frozen = false, locked = fals
   const t = useT();
   if (locked) {
     return (
-      <div className="console-clock">
+      <div className="console-clock" data-lesson-target="timer">
         <img src={CONSOLE_ART + 'dial-locked.png'} alt={t('timerLocked')} draggable="false" />
       </div>
     );
@@ -67,6 +71,7 @@ export function ConsoleClock({ elapsedMs, targets, frozen = false, locked = fals
   return (
     <div
       className={`console-clock${frozen ? ' console-clock-frozen' : ''}`}
+      data-lesson-target="timer"
       role="progressbar"
       aria-label={t('timeStars')}
       aria-valuenow={Math.round(remaining * 100)}

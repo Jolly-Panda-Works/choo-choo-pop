@@ -7,6 +7,7 @@ import Panda from '../ui/Panda.jsx';
 import { ua } from '../anim/ua.js';
 import Modal from '../ui/Modal.jsx';
 import LeaveStationPopup from '../ui/LeaveStationPopup.jsx';
+import LessonSpotlight from '../ui/LessonSpotlight.jsx';
 import { CONSOLE_ART, ConsoleButton, ConsoleClock, ConsolePanda } from '../ui/ConsoleControls.jsx';
 import { ResultStars, Coin, Bulb, Icon, HomeIcon, MapIcon, PowerIcon } from '../ui/icons.jsx';
 import { useSave, completeLevel, spendHint, addHints, tickAdCounter, resetAdCounter, spendPowerup, trackMission, saveDraft, clearDraft, markTaught, markUiTaught } from '../store.js';
@@ -19,7 +20,7 @@ import { startPaths, evaluate, hasIncreasedClueOverflow, applyHint, peekSegment 
 import { boardSignature, freshBoard, restoreDraft, pushBoard, undoBoard, redoBoard } from '../game/boardState.js';
 import { timeTargets, timedStars, formatTime } from '../game/timing.js';
 import { usePlayTimer } from '../game/usePlayTimer.js';
-import { introductionLessons } from '../game/introductions.js';
+import { CONTROL_LESSONS, introductionLessons } from '../game/introductions.js';
 import { isTutorial, coachFor, tutorialIdleMs, idleCoach } from '../game/tutorial.js';
 import { sfx } from '../audio.js';
 import { ads } from '../services/ads.js';
@@ -62,7 +63,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   const paths = history.present.paths;
   const notes = history.present.notes;
   const [noteMode, setNoteMode] = useState(false);
-  const [lessons] = useState(() => demo && levelNo > 1 ? [] : introductionLessons(level, save.uiTaught, save.taught));
+  const [lessons] = useState(() => introductionLessons(level, save.uiTaught, save.taught));
   const [lessonIndex, setLessonIndex] = useState(0);
   const lesson = lessons[lessonIndex];
   const lessonOpen = !!lesson;
@@ -117,7 +118,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   const path = paths[0];
   const playing = phase === 'play';
   const targets = useMemo(() => timeTargets(level), [level]);
-  const timed = !demo && levelNo >= TIMER_FIRST_LEVEL;
+  const timed = !demo && levelNo >= TIMER_FIRST_LEVEL && !!save.uiTaught.timer;
   const timer = usePlayTimer(timed && ready && !paused && playing && !lessonOpen && !askLeave && !noHints && !noPower, restored.current?.elapsedMs, restored.current?.freezeRemainingMs);
   const pauseReason = paused ? 'overlay' : lessonOpen ? 'lesson' : askLeave ? 'exit_prompt' : noHints || noPower ? 'inventory' : null;
   const wasActive = useRef(false);
@@ -125,7 +126,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   useEffect(() => {
     const landscape = window.matchMedia('(orientation: landscape) and (max-height: 600px)');
     const sync = () => {
-      const reason = document.hidden ? 'background' : landscape.matches ? 'orientation' : pauseReason;
+      const reason = document.hidden ? 'background' : !import.meta.env.DEV && landscape.matches ? 'orientation' : pauseReason;
       if (ready && playing && !reason) {
         firstPlay(levelNo, !!restored.current);
         if (attempt.since === null) attempt.since = performance.now();
@@ -395,6 +396,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
 
   // leaving a level in play asks first; the Android back button comes here too
   const goBack = () => {
+    if (lessonOpen) return;
     if (playing) setAskLeave(true);
     else if (phase === 'won') finishResult(onExit);
     else onExit();
@@ -404,7 +406,10 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
   const lastLevel = levelNo >= (demo ? 10 : levelCount);
   const stageDone = !demo && indexInStage(levelNo) === STAGE_SIZE;
   const exitLabel = t(demo ? 'backToMap' : 'backToHome');
-  const taughtPowers = demo ? [] : POWERUPS.filter((p) => powerAvailable(p.id, levelNo, save.taught));
+  const controlLocked = (id) => !save.uiTaught[id];
+  const target = lesson?.power ?? (CONTROL_LESSONS.some(control => control.id === lesson?.id) ? lesson.id : 'board');
+  const previewsLesson = id => lessonOpen && lessons.some(item => (item.power ?? item.id) === id);
+  const controlLesson = id => ({ 'data-lesson-target': id, lessonPreview: previewsLesson(id) });
   const stationTitle = `${t('station')} ${t.n(levelNo)}`;
   const crownArcId = useId();
   const hintCount = demo || !tutorial ? t.n(demo ? save.demoHints : save.hints) : null;
@@ -413,7 +418,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
 
   return (
     <main className="screen game">
-      <header className="game-hud-header">
+      <header className="game-hud-header" inert={lessonOpen || undefined}>
         <div className="console-crown">
           <h2 aria-label={stationTitle}>
             <svg className={shortIntro ? undefined : 'station-sign-enter'} viewBox="0 0 220 52" aria-hidden="true">
@@ -429,11 +434,11 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
             <img className="console-exit-icon" src={CONSOLE_ART + 'exit-sign.png'} alt="" draggable="false" />
           </ConsoleButton>
           <ConsolePanda elapsedMs={timer.elapsedMs} targets={targets} frozen={timer.freezeRemainingMs > 0} railReaction={railReaction} solved={result.solved} />
-          <ConsoleClock elapsedMs={timer.elapsedMs} targets={targets} frozen={timer.freezeRemainingMs > 0} locked={!timed} />
+          <ConsoleClock elapsedMs={timer.elapsedMs} targets={targets} frozen={timer.freezeRemainingMs > 0} locked={!timed && !previewsLesson('timer')} />
         </div>
       </header>
 
-      <div className="board-wrap">
+      <div className="board-wrap" data-lesson-target="board" inert={lessonOpen || undefined}>
         <BoardCanvas
           level={level}
           paths={paths}
@@ -445,7 +450,7 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
           peekTrail={peekTrail}
           evalResult={result}
           phase={phase === 'play' || phase === 'run' || phase === 'won' ? phase : 'locked'}
-          coach={noteMode ? null : coach || idleHint}
+          coach={lessonOpen || noteMode ? null : coach || idleHint}
           skin={save.trainSkin}
           railSkin={save.railSkin}
           ground={ground}
@@ -453,11 +458,12 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
           reserveBottom={tutorial ? 104 : 0}
           onPath={onPath}
           onRunDone={onRunDone}
+          interactive={!lessonOpen}
           stationMotion
           introAttempt={pauseReason ? null : attempt.number}
           shortIntro={shortIntro || attempt.number > 1}
         />
-        {coach && (
+        {coach && !lessonOpen && (
           <div className="bubble panda-bubble" key={coach.text}>
             <Panda pose={coach.ghost?.kind === 'back' ? 'lever' : 'point'} skin={save.pandaSkin} size={92} />
             <span>{t(coach.text)}</span>
@@ -466,50 +472,38 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
         {toast && <div className="toast">{toast}</div>}
       </div>
 
-      <footer className="game-hud-actions" aria-label={t('gameTools')}>
-        {taughtPowers.length > 0 && (
+      <footer className="game-hud-actions" aria-label={t('gameTools')} inert={lessonOpen || undefined}>
           <div className="powers">
-            {taughtPowers.map((p) => (
-              <ConsoleButton key={p.id} part={p.id} className="power" onClick={() => usePower(p.id)} disabled={!playing || (p.id === 'freeze' && timer.freezeRemainingMs > 0)} aria-label={t('pw_' + p.id)}>
+            {POWERUPS.map((p) => (
+              <ConsoleButton key={p.id} part={p.id} className="power" {...controlLesson(p.id)} locked={demo || !powerAvailable(p.id, levelNo, save.taught)} onClick={() => usePower(p.id)} disabled={!playing || (p.id === 'freeze' && timer.freezeRemainingMs > 0)} aria-label={t('pw_' + p.id)}>
                 <PowerIcon id={p.id} size={20} />
                 <span className="power-title" dir="auto">{t('pw_' + p.id)}</span>
                 <i className="badge">{t.n(save.powerups[p.id] || 0)}</i>
               </ConsoleButton>
             ))}
           </div>
-        )}
         <div className="controls">
-          <ConsoleButton part="undo" className="ctl" onClick={undo} disabled={!playing || !history.past.length} aria-label={t('undo')}>
+          <ConsoleButton part="undo" className="ctl" {...controlLesson('undo')} locked={controlLocked('undo')} onClick={undo} disabled={!playing || !history.past.length} aria-label={t('undo')}>
             <img src={`${UI_ART}undo.png`} width="30" height="30" alt="" draggable="false" />
           </ConsoleButton>
-          <ConsoleButton part="redo" className="ctl" onClick={redo} disabled={!playing || !history.future.length} aria-label={t('redo')}>
+          <ConsoleButton part="redo" className="ctl" {...controlLesson('redo')} locked={controlLocked('redo')} onClick={redo} disabled={!playing || !history.future.length} aria-label={t('redo')}>
             <img src={`${UI_ART}undo.png`} width="30" height="30" style={{ transform: 'scaleX(-1)' }} alt="" draggable="false" />
           </ConsoleButton>
-          <ConsoleButton part="notes" className="ctl" onClick={() => { setNoteMode(v => !v); if (!noteMode) say(t('notesHelp')); }} disabled={!playing} aria-pressed={noteMode} aria-label={t(noteMode ? 'drawRails' : 'notes')}>
+          <ConsoleButton part="notes" className="ctl" {...controlLesson('notes')} locked={controlLocked('notes')} onClick={() => { setNoteMode(v => !v); if (!noteMode) say(t('notesHelp')); }} disabled={!playing} aria-pressed={noteMode} aria-label={t(noteMode ? 'drawRails' : 'notes')}>
             <img src={UI_ART + (noteMode ? 'icon-rails-v1.png' : 'icon-notes-v1.png')} width="30" height="30" alt="" draggable="false" />
           </ConsoleButton>
-          <ConsoleButton part="hint" className="ctl" onClick={hint} disabled={!playing} aria-label={hintCount === null ? t('hint') : `${t('hint')} ${hintCount}`}>
+          <ConsoleButton part="hint" className="ctl" {...controlLesson('hint')} locked={controlLocked('hint')} onClick={hint} disabled={!playing} aria-label={hintCount === null ? t('hint') : `${t('hint')} ${hintCount}`}>
             <Bulb size={30} />
             {hintCount !== null && <i className="badge">{hintCount}</i>}
           </ConsoleButton>
-          <ConsoleButton part="restart" className="ctl" onClick={restart} disabled={!playing} aria-label={t('restart')}>
+          <ConsoleButton part="restart" className="ctl" {...controlLesson('restart')} locked={controlLocked('restart')} onClick={restart} disabled={!playing} aria-label={t('restart')}>
             <img src={`${UI_ART}restart.png`} width="30" height="30" alt="" draggable="false" />
           </ConsoleButton>
         </div>
       </footer>
 
-      {lessonOpen && <Modal key={lesson.id} pose="point" title={t(lesson.title)} variant="tutorial">
-        <div className="intro-icon">
-          {lesson.id === 'timer' && <ConsoleClock elapsedMs={0} targets={targets} />}
-          {lesson.power && <PowerIcon id={lesson.power} size={76} />}
-          {lesson.bulb && <Bulb size={76} />}
-          {lesson.art && <img src={UI_ART + lesson.art} alt="" width={76} style={{ transform: lesson.mirror ? 'scaleX(-1)' : undefined }} />}
-        </div>
-        <p className="goal">{t(lesson.text)}</p>
-        {lesson.id === 'notes' && <div className="intro-notes"><img src={UI_ART+'note-dot-v1.png'} alt="●" /><img src={UI_ART+'note-cross-v1.png'} alt="×" /></div>}
-        {lessons.length > 1 && <p className="small">{t.n(lessonIndex + 1)} / {t.n(lessons.length)}</p>}
-        <button className="btn big green" onClick={nextLesson}>{t(lessonIndex+1<lessons.length?'next':'gotIt')}</button>
-      </Modal>}
+      {lessonOpen && <LessonSpotlight key={lesson.id} target={target} title={t(lesson.title)}
+        text={t(lesson.id === 'timer' ? 'teachTimerSpotlight' : lesson.text)} onContinue={nextLesson} />}
       {/* ---- level cleared ---- */}
       {phase === 'won' && (
         <Modal title={t(stageDone ? 'stageDone' : 'won')} titleClass="win-title" variant="station-result">

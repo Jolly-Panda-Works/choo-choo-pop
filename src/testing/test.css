@@ -41,10 +41,10 @@ body:has(.test-menu, .test-layout) { background: #e8f5f8; }
   height: 100dvh;
   background: #8fd6f0;
 }
-.test-expanded { grid-template-rows: minmax(0, 1fr); }
 .test-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
   color: #fff;
@@ -55,22 +55,6 @@ body:has(.test-menu, .test-layout) { background: #e8f5f8; }
 }
 .test-bar a { white-space: nowrap; }
 .test-bar span { text-align: center; }
-.test-bar button, .test-collapse {
-  border-radius: 6px;
-  background: #083263;
-  color: #fff;
-  white-space: nowrap;
-}
-.test-bar button { padding: 5px 8px; }
-.test-collapse {
-  position: absolute;
-  top: max(4px, env(safe-area-inset-top));
-  right: max(4px, env(safe-area-inset-right));
-  z-index: 3;
-  width: 32px;
-  height: 32px;
-  font-size: 20px;
-}
 .test-game-frame { overflow: hidden; position: relative; }
 .test-game-frame .app { height: 100%; }
 .test-game-frame .rotate-hint { display: none; }
