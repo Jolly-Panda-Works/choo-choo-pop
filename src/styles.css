@@ -649,29 +649,6 @@ button:active:not(:disabled) { scale: 0.92; }
 .slotbtn .badge2 { position: absolute; display: grid; place-items: center; background: linear-gradient(#ff9fb4, var(--coral)); color: #fff; border: calc(var(--k) * 5) solid #fff; border-radius: 999px; font-size: calc(var(--k) * 38); min-width: calc(var(--k) * 62); height: calc(var(--k) * 62); }
 .slotbtn.empty { opacity: 0.5; filter: grayscale(0.3); }
 
-/* power-up bar in the game */
-.powers { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px 12px; padding: 8px 5px 0; }
-.power {
-  position: relative;
-  flex: 0 1 124px;
-  min-height: 44px;
-  aspect-ratio: 260 / 96;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0 8px 3px;
-  background: url('/choo-choo-pop-assets/art/v5/power-grey.webp') center / contain no-repeat;
-  font-size: 13px;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  white-space: nowrap;
-}
-.power > :is(img, svg) { width: 26px; height: 26px; object-fit: contain; flex: none; }
-.power:disabled { opacity: 0.5; }
-.power .badge { position: absolute; top: -9px; inset-inline-end: -6px; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 999px; background: linear-gradient(#ff9fb4, var(--coral)); color: #fff; font-style: normal; font-size: 14px; display: grid; place-items: center; border: 2px solid #fff; }
-
 /* home (v5): the PSD scene cropped like background-size: cover, buttons placed in design percentages */
 .app.on-home { background: #41c3d9; }
 .home5 { position: absolute; inset: 0; padding: 0; overflow: hidden; container-type: size; z-index: 1; }
@@ -793,8 +770,6 @@ button:active:not(:disabled) { scale: 0.92; }
 /* small phones (320 px wide): the game's top bar and tool rows still fit */
 @media (max-width: 340px) {
   .topbar h2 { font-size: 22px; }
-  .powers { gap: 6px; }
-  .power { gap: 2px; padding: 0 5px 3px; font-size: 12px; }
 }
 
 /* nothing the player cannot see keeps animating: off-screen items (usePauseOffscreen) and everything behind a popup */
@@ -982,13 +957,15 @@ html, body, #root { width: 100%; }
 .clock-marks { stroke: #244666; }
 .clock-needle { transition: rotate 130ms linear; }
 .console-clock-frozen .clock-cool-zone { stroke: #27afdc; }
-.game-hud-actions .powers { padding: 0 4px 2px; gap: 5px 10px; flex-wrap: nowrap; }
+.game-hud-actions .powers { display: flex; justify-content: center; gap: 8px; padding-bottom: 2px; }
 .game-hud-actions .power {
-  flex: 0 1 min(27cqw, 120px);
-  aspect-ratio: 2.45;
-  min-height: min(44px, 42cqh);
-  font-size: clamp(9px, 2.5vw, 11px);
+  width: min(44cqw, 126px, max(88px, 110cqh));
+  aspect-ratio: 360 / 147;
+  font-family: var(--font-display);
+  font-size: clamp(9px, min(3.8cqw, 15cqh), 12px);
+  font-weight: var(--fw-display);
 }
+.game-hud-actions .power:disabled { opacity: 0.5; }
 .game-hud-actions .controls {
   gap: 2px;
   padding: 0;
@@ -1013,11 +990,32 @@ html, body, #root { width: 100%; }
   height: 46%;
   object-fit: contain;
 }
-.game-hud-actions .power .console-button-content > :is(img, svg) { width: auto; height: 56%; }
-.game-hud-actions .console-button-content > .badge { top: 0; inset-inline-end: 0; pointer-events: none; }
-@media (max-height: 620px) {
-  .game-hud-actions .power { flex-basis: 85px; }
+.game-hud-actions .power .console-button-content {
+  inset: 12% 9% 22%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  direction: ltr;
 }
+.game-hud-actions .power .console-button-content > img {
+  flex: 0 0 auto;
+  width: min(22%, 22px);
+  height: 72%;
+}
+.power-title { min-width: 0; line-height: 1; text-align: left; }
+.game-hud-actions .power .badge {
+  flex: none;
+  padding: 2px 3px;
+  border-radius: 999px;
+  background: #b12d51;
+  color: #fff;
+  font-size: 9px;
+  font-style: normal;
+  line-height: 1;
+  pointer-events: none;
+}
+.game-hud-actions .ctl .console-button-content > .badge { top: 0; inset-inline-end: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .console-button .console-button-art, .console-button .console-button-content, .clock-face, .clock-needle { transition: none; }
   .console-panda-reacts, .console-panda-mistake { animation: none; }

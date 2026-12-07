@@ -471,7 +471,8 @@ export default function Game({ demo = false, onDemoNoHints, onDemoComplete, leve
           <div className="powers">
             {taughtPowers.map((p) => (
               <ConsoleButton key={p.id} part={p.id} className="power" onClick={() => usePower(p.id)} disabled={!playing || (p.id === 'freeze' && timer.freezeRemainingMs > 0)} aria-label={t('pw_' + p.id)}>
-                <PowerIcon id={p.id} size={28} />
+                <PowerIcon id={p.id} size={20} />
+                <span className="power-title" dir="auto">{t('pw_' + p.id)}</span>
                 <i className="badge">{t.n(save.powerups[p.id] || 0)}</i>
               </ConsoleButton>
             ))}
